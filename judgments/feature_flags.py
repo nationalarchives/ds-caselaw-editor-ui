@@ -19,7 +19,10 @@ REPARSE_FLAG = "reparse"
 WAFFLE_FLAGS = (
     WaffleFlag(DOCUMENT_LIST_QUEUE_FLAG, ("home_page", "search_results_page")),
     WaffleFlag(DOCUMENT_METADATA_FLAG, ("judgment_page",)),
-    WaffleFlag(DOCUMENT_MERGE_FLAG, ("judgment_page",)),
+    WaffleFlag(
+        DOCUMENT_MERGE_FLAG,
+        ("judgment_page", "judgment_merge_page", "judgment_merge_review_page", "judgment_merge_success_page"),
+    ),
     WaffleFlag(METADATA_ASIDE_JUDGES_FLAG, ("judgment_page",)),
     WaffleFlag(
         NOTES_ON_STATE_CHANGE_FLAG,
