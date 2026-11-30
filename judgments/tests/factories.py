@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 from typing import TYPE_CHECKING, Any, TypeAlias
 from unittest.mock import Mock
 
@@ -77,7 +77,7 @@ class DocumentVersionFactory(DocumentFactory):
         version.version_number = kwargs.get("version_number", 1)
         version.version_created_datetime = kwargs.get(
             "version_created_datetime",
-            datetime.datetime(2023, 9, 26, 12),
+            dt.datetime(2023, 9, 26, 12),
         )
 
         uri = document.uri
@@ -116,7 +116,7 @@ class SearchResultMetadataFactory(SimpleFactory):
         "author": fake.name(),
         "author_email": fake.email(),
         "consignment_reference": "TDR-2023-ABC",
-        "submission_datetime": datetime.datetime(2023, 2, 3, 9, 12, 34),
+        "submission_datetime": dt.datetime(2023, 2, 3, 9, 12, 34),
         "editor_status": "published",
     }
 
@@ -131,8 +131,8 @@ class SearchResultFactory(SimpleFactory):
         "name": f"{fake.name()} v {fake.name()}",
         "neutral_citation": "[2023] Test 123",
         "court": {"name": "Court of Testing"},
-        "date": datetime.date(2023, 2, 3),
-        "document_date_as_date": datetime.date(2023, 2, 3),
+        "date": dt.date(2023, 2, 3),
+        "document_date_as_date": dt.date(2023, 2, 3),
         "metadata": SearchResultMetadataFactory.build(),
         "is_failure": False,
         "failed_to_parse": False,

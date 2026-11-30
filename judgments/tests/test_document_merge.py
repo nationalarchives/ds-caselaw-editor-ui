@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
@@ -49,7 +49,7 @@ class TitleMetadata(SingleMetadata[str]):
         return self._value
 
 
-class DateMetadata(SingleMetadata[datetime.date | None]):
+class DateMetadata(SingleMetadata[dt.date | None]):
     key = "date"
     title = "Date"
     description = ""
@@ -120,7 +120,7 @@ class TestMergeComparison(TestCase):
             "target/1",
             [
                 TitleMetadata("Target title"),
-                DateMetadata(datetime.date(2024, 1, 2)),
+                DateMetadata(dt.date(2024, 1, 2)),
                 JudgesMetadata(["Ada"]),
             ],
             {"ncn": identifier("Neutral citation", "[2020] UKSC 1")},
@@ -133,7 +133,7 @@ class TestMergeComparison(TestCase):
             "source/1",
             [
                 TitleMetadata("Source title"),
-                DateMetadata(datetime.date(2024, 1, 2)),
+                DateMetadata(dt.date(2024, 1, 2)),
                 JudgesMetadata(["Ada", "Grace"]),
             ],
             {
@@ -466,7 +466,7 @@ class TestDocumentMergeViews(TestCase):
             neutral_citation="[2024] OTHER 1",
             court=SimpleNamespace(name="UKSC"),
             metadata=SimpleNamespace(
-                submission_datetime=datetime.datetime(2024, 1, 2, 3, 4),
+                submission_datetime=dt.datetime(2024, 1, 2, 3, 4),
                 author="Ada",
                 editor_status="New",
                 consignment_reference="TDR-9",
@@ -527,7 +527,7 @@ class TestDocumentMergeViews(TestCase):
                     neutral_citation="[2024] SOURCE 1",
                     court=SimpleNamespace(name="UKSC"),
                     metadata=SimpleNamespace(
-                        submission_datetime=datetime.datetime(2024, 1, 2, 3, 4),
+                        submission_datetime=dt.datetime(2024, 1, 2, 3, 4),
                         author="Ada",
                         editor_status="New",
                         consignment_reference="TDR-9",
