@@ -505,7 +505,7 @@ class TestDocumentMergeViews(TestCase):
                 consignment_reference="TDR-9",
                 judges=SimpleNamespace(values=["Lady Justice Example"]),
             ),
-            date=datetime.date(2024, 1, 1),
+            date=dt.date(2024, 1, 1),
         )
         same = SimpleNamespace(
             uri=source.uri,
