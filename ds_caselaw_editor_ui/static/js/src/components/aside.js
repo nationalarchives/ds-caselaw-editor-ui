@@ -1,6 +1,17 @@
 document.addEventListener("DOMContentLoaded", () => {
   const asideToggleContainer = document.querySelector("[data-aside-toggle]");
   if (asideToggleContainer) {
+    const stateCookieName = "metadata_panel_state";
+    const savedState = document.cookie
+      .split("; ")
+      .find((cookie) => cookie.startsWith(`${stateCookieName}=`))
+      ?.split("=")[1];
+
+    asideToggleContainer.classList.toggle(
+      "collapsed",
+      savedState === "collapsed",
+    );
+
     const asideToggleButtons = asideToggleContainer.querySelectorAll(
       "[data-aside-toggle-button]",
     );
@@ -8,6 +19,10 @@ document.addEventListener("DOMContentLoaded", () => {
     asideToggleButtons.forEach((button) => {
       button.addEventListener("click", () => {
         asideToggleContainer.classList.toggle("collapsed");
+        const state = asideToggleContainer.classList.contains("collapsed")
+          ? "collapsed"
+          : "expanded";
+        document.cookie = `${stateCookieName}=${state}; path=/; SameSite=Lax`;
       });
     });
   }
