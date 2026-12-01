@@ -648,7 +648,7 @@ class TestDocumentMergeViews(TestCase):
         assert "Incoming document" in content
         assert "Post-merge" in content
         assert "Changed?" in content
-        assert "What's changed" in content
+        self.assertContains(response, "What's changed", html=True)
         assert content.count("<table>") == 1
         assert "icon__circle-check" in content
         assert "merge-comparison-table__row--changed" in content
