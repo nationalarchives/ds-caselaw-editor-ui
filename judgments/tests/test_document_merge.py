@@ -360,10 +360,11 @@ class TestSourceIsInSearchResults(TestCase):
         mock_source_in_results.assert_called_once()
 
 
-def _judgment(uri, name):
+def _judgment(uri, name, **kwargs):
     return JudgmentFactory.build(
         uri=DocumentURIString(uri),
         body=DocumentBodyFactory.build(name=name),
+        **kwargs,
     )
 
 
@@ -610,7 +611,7 @@ class TestDocumentMergeViews(TestCase):
     ):
         document_type.return_value = Judgment
         document_exists.return_value = None
-        source = _judgment("source/1", "Source v Target")
+        source = _judgment("source/1", "Source v Target", is_published=True)
         target = _judgment("target/1", "Kept v Document")
         merge_checks = Mock()
         merge_checks.check_can_merge_into.return_value = SuccessFailureMessageTuple(
@@ -645,8 +646,18 @@ class TestDocumentMergeViews(TestCase):
 
         content = response.content.decode("utf-8")
         assert response.status_code == 200
-        assert "Incoming document" in content
-        assert "Post-merge" in content
+        self.assertContains(
+            response,
+            '<span class="merge-comparison-table__heading">Incoming document '
+            '<div class="badge badge--success badge--small">Published</div></span>',
+            html=True,
+        )
+        self.assertContains(
+            response,
+            '<span class="merge-comparison-table__heading">Post-merge '
+            '<div class="badge badge--info badge--small">New</div></span>',
+            html=True,
+        )
         assert "Changed?" in content
         self.assertContains(response, "What's changed", html=True)
         assert content.count("<table>") == 1

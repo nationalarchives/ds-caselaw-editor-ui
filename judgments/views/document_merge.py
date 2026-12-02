@@ -114,6 +114,8 @@ class MergeDocumentReviewView(DocumentView):
         context["metadata_aside_judges_enabled"] = False
         context["target"] = self.target
         context["target_title"] = self.target.metadata.title.value or "Untitled document"
+        context["incoming_status"] = self.document.status
+        context["post_merge_status"] = self.target.status
         context["comparison_sections"] = build_merge_comparison(self.target, self.document)
 
         validation = self.document.merge.check_can_merge_into(self.target)

@@ -40,10 +40,10 @@
           <tr>
             <th scope="col">Field</th>
             <th scope="col">
-              <span class="merge-comparison-table__heading">Incoming document {{ badge(variant="info", size="small", content="New") }}</span>
+              <span class="merge-comparison-table__heading">Incoming document {{ badge(variant=get_badge_variant_from_status(incoming_status), size="small", content=incoming_status) }}</span>
             </th>
             <th scope="col">
-              <span class="merge-comparison-table__heading">Post-merge {{ badge(variant="success", size="small", content="Published") }}</span>
+              <span class="merge-comparison-table__heading">Post-merge {{ badge(variant=get_badge_variant_from_status(post_merge_status), size="small", content=post_merge_status) }}</span>
             </th>
             <th scope="col">Changed?</th>
           </tr>
