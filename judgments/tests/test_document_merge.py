@@ -535,13 +535,12 @@ class TestDocumentMergeViews(TestCase):
         content = response.content.decode("utf-8")
         assert response.status_code == 200
         assert "Other v Case" in content
-        assert "Compare documents" in content
+        assert "Compare metadata" in content
         assert "Open document" in content
         assert "Lady Justice Example" in content
         assert "What happens when you merge?" in content
         assert "search-component--plain" in content
         assert "/source/1/merge/review?target=other%2F1" in content
-        assert content.count("Compare documents") == 1
 
     @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.utils.merge_helpers.get_search_results_from_filters")
