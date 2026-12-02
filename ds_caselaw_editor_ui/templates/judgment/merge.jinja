@@ -8,15 +8,15 @@
   <div class="container merge-journey">
     {{ heading(content="Choose a document to merge this into") }}
     {{ heading(tag="h2", weight="normal", content=page_title) }}
-    {% call notification(icon=False) %}
-      <h2>What happens when you merge?</h2>
-      <p>The incoming document’s metadata will become the new published record, no changes are made to the judgment text.</p>
-      <p>Previous versions of the existing record remain available in its document history.</p>
-    {% endcall %}
     {{ search_form(form_action=url("merge-document", document.uri),
       clear_href=url("merge-document", document.uri),
       heading="Search for a target document",
       show_background=false) }}
+    {% call notification(icon=False) %}
+      {{ heading(tag="h2", content="What happens when you merge?") }}
+      <p>The incoming document’s metadata will become the new published record, no changes are made to the judgment text.</p>
+      <p>Previous versions of the existing record remain available in its document history.</p>
+    {% endcall %}
     {% if total > 0 %}
       {% if merge_results %}
         {% call merge_document_list(total_count=total, total_count_postfix=total_count_postfix) %}
