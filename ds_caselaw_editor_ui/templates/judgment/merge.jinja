@@ -6,11 +6,10 @@
 {% from "components/search_form.jinja" import search_form with context %}
 {% block content %}
   <div class="container merge-journey">
-    {{ heading(content="Choose a document to merge this into") }}
-    {{ heading(tag="h2", weight="normal", content=page_title) }}
+    {{ heading(content=page_title) }}
     {{ search_form(form_action=url("merge-document", document.uri),
       clear_href=url("merge-document", document.uri),
-      heading="Search for a target document",
+      heading="Find a document to merge to",
       show_background=false) }}
     {% call notification(icon=False) %}
       {{ heading(tag="h2", content="What happens when you merge?") }}

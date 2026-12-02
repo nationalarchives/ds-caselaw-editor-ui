@@ -21,19 +21,16 @@
 {% endmacro %}
 {% block content %}
   <div class="container merge-journey merge-journey--review">
-    {{ heading(content="Merge into " ~ target_title) }}
-    {{ heading(tag="h2", weight="normal", content="From " ~ page_title) }}
-    {% call notification(icon=False) %}
-      <h2>Review the changes before merging</h2>
-      <p>The incoming document's content will become the new version of the existing record. Review the metadata changes below before continuing.</p>
-      <p>This comparison shows changes to metadata, not the judgment text.</p>
-    {% endcall %}
     {% if not can_merge %}
+      {{ heading(tag="h2", content="These documents cannot be merged") }}
       {% call notification(variant="warning") %}
-        <strong>These documents cannot be merged:</strong>
-        <ul class="merge-validation-list">
-          {% for message in merge_failure_messages %}<li>{{ message }}</li>{% endfor %}
-        </ul>
+        {% for message in merge_failure_messages %}<p>{{ message }}</p>{% endfor %}
+      {% endcall %}
+    {% else %}
+      {% call notification(icon=False) %}
+        <h2>Review the changes before merging</h2>
+        <p>The incoming document's content will become the new version of the existing record. Review the metadata changes below before continuing.</p>
+        <p>This comparison shows changes to metadata, not the judgment text.</p>
       {% endcall %}
     {% endif %}
     {{ heading(tag="h2", content="What's changed") }}
