@@ -237,8 +237,8 @@ class MetricsFilterForm(forms.Form):
         cleaned_data = super().clean() or {}
         start_date = cleaned_data.get("start_date")
         end_date = cleaned_data.get("end_date")
-        if start_date and end_date and start_date >= end_date:
-            error_message = "End date must be after start date."
+        if start_date and end_date and start_date > end_date:
+            error_message = "End date must be on or after start date."
             raise ValidationError(error_message)
         return cleaned_data
 
