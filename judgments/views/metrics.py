@@ -661,9 +661,26 @@ class MetricsView(BaseMetricsView):
     route_name = "metrics"
 
     @staticmethod
+    def _get_all_court_definitions() -> list[CourtDefinition]:
+        definitions: dict[tuple[str, str], CourtDefinition] = {}
+        for court in courts.get_all():
+            if court.canonical_param:
+                court_type = court.type.value.title()
+                canonical_param = str(court.canonical_param)
+                definitions.setdefault(
+                    (canonical_param, court_type),
+                    {"canonical_param": canonical_param, "name": str(court.name), "type": court_type},
+                )
+        return sorted(definitions.values(), key=lambda court: court["name"])
+
+    @staticmethod
     def _combine_publication_counts(counts: list[dict[str, int]]) -> dict[str, int]:
         periods = set().union(*(item.keys() for item in counts))
         return {period: sum(item.get(period, 0) for item in counts) for period in periods}
+
+    @staticmethod
+    def _subtract_publication_counts(total: dict[str, int], subset: dict[str, int]) -> dict[str, int]:
+        return {period: count - subset.get(period, 0) for period, count in total.items()}
 
     @staticmethod
     def _publishing_body_count(counts: list[dict[str, int]]) -> int:
@@ -674,15 +691,17 @@ class MetricsView(BaseMetricsView):
         cls,
         court_counts: dict[str, int],
         tribunal_counts: dict[str, int],
+        judgment_counts: dict[str, int],
         press_summary_counts: dict[str, int],
         bucketing: MetricBucketing,
     ) -> PublicationOverviewTable:
-        periods = court_counts.keys() | tribunal_counts.keys() | press_summary_counts.keys()
+        periods = court_counts.keys() | tribunal_counts.keys() | judgment_counts.keys() | press_summary_counts.keys()
         rows: list[PublicationOverviewRow] = []
         for period in sorted(periods, key=lambda value: (value == "total", value)):
             court_count = court_counts.get(period, 0)
             tribunal_count = tribunal_counts.get(period, 0)
             press_summary_count = press_summary_counts.get(period, 0)
+            judgment_count = judgment_counts.get(period, 0)
             rows.append(
                 {
                     "period": cls._format_period(period, bucketing),
@@ -690,7 +709,7 @@ class MetricsView(BaseMetricsView):
                     "court_documents": court_count,
                     "tribunal_documents": tribunal_count,
                     "press_summaries": press_summary_count,
-                    "total_documents": court_count + tribunal_count + press_summary_count,
+                    "total_documents": judgment_count + press_summary_count,
                 },
             )
         dated_rows, total_row = cls._split_total_row(rows, lambda row: row["period_raw"])
@@ -709,7 +728,8 @@ class MetricsView(BaseMetricsView):
             }
 
         selected = set(filters["courts"])
-        applicable = [court for court in court_definitions if not selected or court["canonical_param"] in selected]
+        available_definitions = court_definitions if selected else self._get_all_court_definitions()
+        applicable = [court for court in available_definitions if not selected or court["canonical_param"] in selected]
         selected_filter = ",".join(filters["courts"]) or None
 
         publication_counts_by_type: dict[str, list[dict[str, int]]] = {"Court": [], "Tribunal": []}
@@ -727,8 +747,12 @@ class MetricsView(BaseMetricsView):
                 ),
             )
 
-        court_counts = self._combine_publication_counts(publication_counts_by_type["Court"])
         tribunal_counts = self._combine_publication_counts(publication_counts_by_type["Tribunal"])
+        judgment_counts = self._get_publication_counts(
+            filters,
+            SearchParameters(court=selected_filter, collections=["judgment"]),
+        )
+        court_counts = self._subtract_publication_counts(judgment_counts, tribunal_counts)
         press_summary_counts = self._get_publication_counts(
             filters,
             SearchParameters(court=selected_filter, collections=["press-summary"]),
@@ -736,6 +760,7 @@ class MetricsView(BaseMetricsView):
         publication_counts = self._overview_table(
             court_counts,
             tribunal_counts,
+            judgment_counts,
             press_summary_counts,
             filters["bucketing"],
         )
