@@ -579,6 +579,15 @@ class MetricsView(BaseMetricsView):
     template_name = "metrics/index.jinja"
     route_name = "metrics"
 
+    @staticmethod
+    def _combine_publication_counts(counts: list[dict[str, int]]) -> dict[str, int]:
+        periods = set().union(*(item.keys() for item in counts))
+        return {period: sum(item.get(period, 0) for item in counts) for period in periods}
+
+    @staticmethod
+    def _publishing_body_count(counts: list[dict[str, int]]) -> int:
+        return sum(item.get("total", sum(item.values())) > 0 for item in counts)
+
     @classmethod
     def _overview_table(
         cls,
@@ -620,26 +629,25 @@ class MetricsView(BaseMetricsView):
 
         selected = set(filters["courts"])
         applicable = [court for court in court_definitions if not selected or court["canonical_param"] in selected]
-        court_codes = [court["canonical_param"] for court in applicable if court["type"] == "Court"]
-        tribunal_codes = [court["canonical_param"] for court in applicable if court["type"] == "Tribunal"]
         selected_filter = ",".join(filters["courts"]) or None
 
-        court_counts = (
-            self._get_publication_counts(
-                filters,
-                SearchParameters(court=",".join(court_codes), collections=["judgment"]),
+        publication_counts_by_type: dict[str, list[dict[str, int]]] = {"Court": [], "Tribunal": []}
+        queried_body_filters: dict[str, set[tuple[str, ...]]] = {"Court": set(), "Tribunal": set()}
+        for court in applicable:
+            search_parameters = SearchParameters(court=court["canonical_param"], collections=["judgment"])
+            body_filter = tuple(sorted(search_parameters.as_marklogic_payload()["court"] or []))
+            if body_filter in queried_body_filters[court["type"]]:
+                continue
+            queried_body_filters[court["type"]].add(body_filter)
+            publication_counts_by_type[court["type"]].append(
+                self._get_publication_counts(
+                    filters,
+                    search_parameters,
+                ),
             )
-            if court_codes
-            else {}
-        )
-        tribunal_counts = (
-            self._get_publication_counts(
-                filters,
-                SearchParameters(court=",".join(tribunal_codes), collections=["judgment"]),
-            )
-            if tribunal_codes
-            else {}
-        )
+
+        court_counts = self._combine_publication_counts(publication_counts_by_type["Court"])
+        tribunal_counts = self._combine_publication_counts(publication_counts_by_type["Tribunal"])
         press_summary_counts = self._get_publication_counts(
             filters,
             SearchParameters(court=selected_filter, collections=["press-summary"]),
@@ -666,7 +674,12 @@ class MetricsView(BaseMetricsView):
             if totals is None
             else [
                 {"label": "Court documents", "value": totals["court_documents"]},
+                {"label": "Courts", "value": self._publishing_body_count(publication_counts_by_type["Court"])},
                 {"label": "Tribunal documents", "value": totals["tribunal_documents"]},
+                {
+                    "label": "Tribunals",
+                    "value": self._publishing_body_count(publication_counts_by_type["Tribunal"]),
+                },
                 {"label": "Press summaries", "value": totals["press_summaries"]},
                 {"label": "Total documents", "value": totals["total_documents"]},
             ],

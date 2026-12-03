@@ -97,7 +97,9 @@ class TestMetricsOverview(MetricsViewTestCase):
                 return {"2026-08": 1, "2026-09": 2, "total": 3}
             if parameters.court == "example-court":
                 return {"2026-08": 4, "2026-09": 6, "total": 10}
-            return {"2026-08": 2, "2026-09": 2, "total": 4}
+            if parameters.court == "example-tribunal":
+                return {"2026-08": 2, "2026-09": 2, "total": 4}
+            return {"2026-08": 0, "2026-09": 0, "total": 0}
 
         mock_get_publication_counts.side_effect = publication_counts
         mock_get_metrics.return_value = {
@@ -110,14 +112,25 @@ class TestMetricsOverview(MetricsViewTestCase):
             "/metrics",
             {"start_date": "2026-08-01", "end_date": "2026-09-30", "bucketing": "monthly"},
         )
-        court_patch, tribunal_patch = self.choice_patches(MetricsView)
+        court_patch = patch.object(
+            MetricsView,
+            "_get_court_choices",
+            return_value=[*self.court_choices, ("empty-court", "Empty Court")],
+        )
+        tribunal_patch = patch.object(
+            MetricsView,
+            "_get_tribunal_choices",
+            return_value=[*self.tribunal_choices, ("empty-tribunal", "Empty Tribunal")],
+        )
 
         with court_patch, tribunal_patch:
             context = view.get_context_data()
 
         assert context["summary_metrics"] == [
             {"label": "Court documents", "value": 10},
+            {"label": "Courts", "value": 1},
             {"label": "Tribunal documents", "value": 4},
+            {"label": "Tribunals", "value": 1},
             {"label": "Press summaries", "value": 3},
             {"label": "Total documents", "value": 17},
         ]
@@ -131,7 +144,7 @@ class TestMetricsOverview(MetricsViewTestCase):
         }
         assert context["publication_counts"]["total_row"]["total_documents"] == 17
         assert context["first_publication_metrics"]["total_row"]["period"] == "Total"
-        assert mock_get_publication_counts.call_count == 3
+        assert mock_get_publication_counts.call_count == 5
         mock_get_metrics.assert_called_once_with(
             metric="tdr_to_first_publish",
             bucketing="monthly",
@@ -140,6 +153,33 @@ class TestMetricsOverview(MetricsViewTestCase):
             search_parameters=SearchParameters(),
             include_total=True,
         )
+
+    @patch("judgments.views.metrics.api_client.get_metrics")
+    @patch("judgments.views.metrics.api_client.get_publication_counts")
+    def test_equivalent_court_filters_are_counted_once(self, mock_get_publication_counts, mock_get_metrics):
+        mock_get_publication_counts.return_value = {"2026-08": 5, "total": 5}
+        mock_get_metrics.return_value = {"2026-08": metric_statistics(), "total": metric_statistics()}
+        view = self.build_view(
+            MetricsView,
+            "/metrics",
+            {"start_date": "2026-08-01", "end_date": "2026-08-31", "bucketing": "monthly"},
+        )
+
+        with (
+            patch.object(
+                MetricsView,
+                "_get_court_choices",
+                return_value=[("ewhc/kb", "King's Bench"), ("ewhc/qb", "Queen's Bench")],
+            ),
+            patch.object(MetricsView, "_get_tribunal_choices", return_value=[]),
+        ):
+            context = view.get_context_data()
+
+        assert context["summary_metrics"][:2] == [
+            {"label": "Court documents", "value": 5},
+            {"label": "Courts", "value": 1},
+        ]
+        assert mock_get_publication_counts.call_count == 2
 
     @patch.object(MetricsView, "_default_date_range", return_value=(date(2026, 7, 7), date(2026, 10, 7)))
     def test_default_dates_are_rendered_for_initial_page_load(self, mock_default_date_range):
