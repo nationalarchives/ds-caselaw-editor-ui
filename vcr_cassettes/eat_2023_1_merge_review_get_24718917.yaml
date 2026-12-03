@@ -21,7 +21,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:30 GMT
+          - Thu, 03 Dec 2026 10:22:09 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -47,7 +47,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:30 GMT
+          - Thu, 03 Dec 2026 10:22:09 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -73,7 +73,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:30 GMT
+          - Thu, 03 Dec 2026 10:22:09 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -2313,7 +2313,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:30 GMT
+          - Thu, 03 Dec 2026 10:22:09 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -2342,7 +2342,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:30 GMT
+          - Thu, 03 Dec 2026 10:22:10 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -2373,7 +2373,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:10 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -2401,7 +2401,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:10 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -2427,7 +2427,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:10 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -2453,7 +2453,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:10 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3235,7 +3235,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:10 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3264,7 +3264,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:10 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3288,7 +3288,7 @@ interactions:
         Content-Length:
           - "0"
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:10 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3315,7 +3315,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3342,7 +3342,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3369,7 +3369,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3395,7 +3395,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3422,7 +3422,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3449,7 +3449,34 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
+        Server:
+          - MarkLogic 11.3.7
+      status:
+        code: 200
+        message: OK
+  - request:
+      body: xquery=xquery+version+%221.0-ml%22%3B%0A%0Adeclare+variable+%24uri+as+xs%3Astring+external%3B%0A%0Adeclare+variable+%24name+as+xs%3Astring+external%3B%0A%0Alet+%24prop+%3A%3D+fn%3AQName%28%22%22%2C+%24name%29%0A%0Areturn+xdmp%3Adocument-get-properties%28%24uri%2C+%24prop%29%2Ftext%28%29%0A&vars=%7B%22uri%22%3A+%22%2Feat%2F2023%2F124.xml%22%2C+%22name%22%3A+%22published%22%7D
+      headers:
+        Accept:
+          - application/xml
+        Content-type:
+          - application/x-www-form-urlencoded
+      method: POST
+      uri: http://ml.external.staging.caselaw.nationalarchives.gov.uk:8011/LATEST/eval
+    response:
+      body:
+        string:
+          'vcr-multipart-parts:[{"content_type": "text/plain", "extra_headers":
+          {"X-Primitive": "text()", "X-URI": "/eat/2023/124.xml", "X-Path": "/prop:properties/published/text()"},
+          "body": "true", "encoding": "utf-8"}]'
+      headers:
+        Connection:
+          - keep-alive
+        Content-Type:
+          - multipart/mixed; boundary=vcr_cassette_boundary
+        Date:
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3476,7 +3503,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3503,7 +3530,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3530,7 +3557,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3557,7 +3584,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3584,7 +3611,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3611,7 +3638,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3638,7 +3665,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:31 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3666,7 +3693,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:32 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3693,7 +3720,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:32 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3720,7 +3747,7 @@ interactions:
         Content-Type:
           - multipart/mixed; boundary=vcr_cassette_boundary
         Date:
-          - Mon, 30 Nov 2026 10:06:32 GMT
+          - Thu, 03 Dec 2026 10:22:11 GMT
         Server:
           - MarkLogic 11.3.7
       status:
@@ -3744,7 +3771,7 @@ interactions:
         Content-Length:
           - "0"
         Date:
-          - Mon, 30 Nov 2026 10:06:32 GMT
+          - Thu, 03 Dec 2026 10:22:12 GMT
         Server:
           - MarkLogic 11.3.7
       status:
