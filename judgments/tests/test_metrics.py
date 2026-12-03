@@ -12,6 +12,7 @@ from openpyxl import load_workbook
 
 from judgments.utils.metrics_xlsx import build_metrics_workbook
 from judgments.views.metrics import (
+    JOURNEY_TIME_BANDS,
     CourtDefinition,
     CourtMetricsView,
     JourneyMetricsView,
@@ -25,11 +26,15 @@ if TYPE_CHECKING:
 
 
 def metric_statistics(**overrides: Any) -> MetricStatistics:
-    values = {
+    values: dict[str, Any] = {
         "count": 2,
         "sum": 180000,
         "mean": 90000,
         "median": 90000,
+        "under_one_hour_count": 1,
+        "within_half_day_count": 0,
+        "same_day_count": 0,
+        "next_day_count": 0,
         "within_24_hours_count": 1,
         "over_24_hours_count": 1,
         "over_24_hours_mean": 176400,
@@ -42,6 +47,44 @@ def metric_statistics(**overrides: Any) -> MetricStatistics:
         "standard_deviation": 7200,
     }
     values.update(overrides)
+    if "journey_time_bands" not in values:
+
+        def band_statistics(count: int | None, **statistics: Any) -> dict[str, Any]:
+            keys = ("mean", "median", "minimum", "maximum", "standard_deviation")
+            return {
+                "count": count,
+                **{key: statistics.get(key) if count else None for key in keys},
+            }
+
+        values["journey_time_bands"] = {
+            "under_one_hour": band_statistics(
+                values["under_one_hour_count"],
+                mean=1800,
+                median=1800,
+                minimum=1800,
+                maximum=1800,
+                standard_deviation=0,
+            ),
+            "within_half_day": band_statistics(values["within_half_day_count"]),
+            "same_day": band_statistics(values["same_day_count"]),
+            "next_day": band_statistics(values["next_day_count"]),
+            "over_24_hours": band_statistics(
+                values["over_24_hours_count"],
+                mean=values["over_24_hours_mean"],
+                median=values["over_24_hours_median"],
+                minimum=values["over_24_hours_minimum"],
+                maximum=values["over_24_hours_maximum"],
+                standard_deviation=values["over_24_hours_standard_deviation"],
+            ),
+            "within_24_hours": band_statistics(
+                values["within_24_hours_count"],
+                mean=3600,
+                median=3600,
+                minimum=3600,
+                maximum=3600,
+                standard_deviation=0,
+            ),
+        }
     return cast("MetricStatistics", values)
 
 
@@ -81,6 +124,39 @@ class TestMetricsTemplates(MetricsViewTestCase):
                 response.render()
 
             assert expected_text in response.content.decode()
+
+    @patch("judgments.views.metrics.api_client.get_metrics")
+    @patch("judgments.views.metrics.api_client.get_publication_counts")
+    def test_journey_time_band_headings_render(self, mock_get_publication_counts, mock_get_metrics):
+        mock_get_publication_counts.return_value = {"2026-09": 2}
+        mock_get_metrics.return_value = {"2026-09": metric_statistics()}
+
+        for view_class, path, courts in (
+            (JourneyMetricsView, "/metrics/journeys", []),
+            (CourtMetricsView, "/metrics/courts", ["example-court"]),
+        ):
+            request = RequestFactory().get(
+                path,
+                {
+                    "start_date": "2026-09-01",
+                    "end_date": "2026-09-30",
+                    "bucketing": "monthly",
+                    "courts": courts,
+                },
+            )
+            request.user = AnonymousUser()
+            court_patch, tribunal_patch = self.choice_patches(view_class)
+
+            with self.subTest(path=path), court_patch, tribunal_patch:
+                response = cast("TemplateResponse", view_class.as_view()(request))
+                response.render()
+                content = response.content.decode()
+
+            assert all(band["label"] in content for band in JOURNEY_TIME_BANDS)
+            if view_class is JourneyMetricsView:
+                assert all(
+                    f"First publication journeys {band['table_label']}" in content for band in JOURNEY_TIME_BANDS
+                )
 
 
 class TestMetricsOverview(MetricsViewTestCase):
@@ -237,7 +313,7 @@ class TestMetricsOverview(MetricsViewTestCase):
 
 class TestJourneyMetrics(MetricsViewTestCase):
     @patch("judgments.views.metrics.api_client.get_metrics")
-    def test_formats_totals_and_outlier_statistics(self, mock_get_metrics):
+    def test_formats_totals_and_journey_time_statistics(self, mock_get_metrics):
         responses = {
             "tdr_to_first_publish": {
                 "2026-08": metric_statistics(),
@@ -286,8 +362,16 @@ class TestJourneyMetrics(MetricsViewTestCase):
             context = view.get_context_data()
 
         assert context["lifecycle_metrics"][0]["total_row"]["period"] == "Total"
+        assert context["lifecycle_metrics"][0]["rows"][0]["journey_time_percentages"] == {
+            "under_one_hour": {"display": "50.0%", "raw": 50.0, "numerator": 1, "denominator": 2},
+            "within_half_day": {"display": "0.0%", "raw": 0.0, "numerator": 0, "denominator": 2},
+            "same_day": {"display": "0.0%", "raw": 0.0, "numerator": 0, "denominator": 2},
+            "next_day": {"display": "0.0%", "raw": 0.0, "numerator": 0, "denominator": 2},
+            "over_24_hours": {"display": "50.0%", "raw": 50.0, "numerator": 1, "denominator": 2},
+            "within_24_hours": {"display": "50.0%", "raw": 50.0, "numerator": 1, "denominator": 2},
+        }
         assert context["submission_metrics"]["total_row"]["total"] == 8
-        assert context["outlier_metrics"]["rows"][0] == {
+        assert context["journey_time_metrics"][4]["rows"][0] == {
             "period": "August 2026",
             "period_raw": "2026-08",
             "count": 1,
@@ -297,9 +381,18 @@ class TestJourneyMetrics(MetricsViewTestCase):
             "median": {"display": "2 days 1 hour", "raw": 176400},
             "standard_deviation": {"display": "1 hour", "raw": 3600},
         }
-        assert context["outlier_metrics"]["rows"][1]["count"] == 0
-        assert context["outlier_metrics"]["total_row"]["period"] == "Total"
-        assert context["outlier_threshold"] == "1 day"
+        assert context["journey_time_metrics"][4]["rows"][1]["count"] == 0
+        assert context["journey_time_metrics"][4]["total_row"]["period"] == "Total"
+        assert context["journey_time_metrics"][0]["rows"][0] == {
+            "period": "August 2026",
+            "period_raw": "2026-08",
+            "count": 1,
+            "minimum": {"display": "30 minutes", "raw": 1800},
+            "maximum": {"display": "30 minutes", "raw": 1800},
+            "mean": {"display": "30 minutes", "raw": 1800},
+            "median": {"display": "30 minutes", "raw": 1800},
+            "standard_deviation": {"display": "0 seconds", "raw": 0},
+        }
         assert mock_get_metrics.call_count == 3
         assert all(item.kwargs["include_total"] is True for item in mock_get_metrics.call_args_list)
 
@@ -325,13 +418,13 @@ class TestCourtMetrics(MetricsViewTestCase):
                     "Time to first publication",
                     first_metrics,
                     "monthly",
-                    show_within_24_hours_percentage=True,
+                    show_journey_time_percentages=True,
                 )
                 latest_publication = CourtMetricsView._duration_table(
                     "Time to latest publication",
                     latest_metrics,
                     "monthly",
-                    show_within_24_hours_percentage=False,
+                    show_journey_time_percentages=False,
                 )
                 rows, total_row = CourtMetricsView._combine_court_lifecycle_metrics(
                     first_publication,
@@ -500,7 +593,7 @@ class TestMetricsXlsxView(MetricsViewTestCase):
             "count": 2,
             "mean": duration,
             "median": duration,
-            "within_24_hours_percentage": percentage,
+            "journey_time_percentages": {band["key"]: percentage for band in JOURNEY_TIME_BANDS},
         }
         latest_publication_row = {
             "period": "August 2026",
@@ -525,30 +618,34 @@ class TestMetricsXlsxView(MetricsViewTestCase):
             },
             "lifecycle_metrics": [
                 {
-                    "show_within_24_hours_percentage": True,
+                    "journey_time_bands": JOURNEY_TIME_BANDS,
                     "rows": [first_publication_row],
                     "total_row": None,
                 },
                 {
-                    "show_within_24_hours_percentage": False,
+                    "journey_time_bands": (),
                     "rows": [latest_publication_row],
                     "total_row": None,
                 },
             ],
-            "outlier_metrics": {
-                "rows": [
-                    {
-                        "period_raw": "2026-08",
-                        "count": 1,
-                        "minimum": duration,
-                        "maximum": duration,
-                        "mean": duration,
-                        "median": duration,
-                        "standard_deviation": duration,
-                    },
-                ],
-                "total_row": None,
-            },
+            "journey_time_metrics": [
+                {
+                    "sheet_name": band["sheet_name"],
+                    "rows": [
+                        {
+                            "period_raw": "2026-08",
+                            "count": 1,
+                            "minimum": duration,
+                            "maximum": duration,
+                            "mean": duration,
+                            "median": duration,
+                            "standard_deviation": duration,
+                        },
+                    ],
+                    "total_row": None,
+                }
+                for band in JOURNEY_TIME_BANDS
+            ],
             "submission_metrics": {
                 "rows": [
                     {
@@ -581,6 +678,7 @@ class TestMetricsXlsxView(MetricsViewTestCase):
                         },
                     ],
                     "total_row": None,
+                    "journey_time_bands": JOURNEY_TIME_BANDS,
                 },
             ],
             "raw_metrics": [
@@ -593,6 +691,11 @@ class TestMetricsXlsxView(MetricsViewTestCase):
                             "sum": 7200,
                             "mean": 3600,
                             "median": 3600,
+                            "under_one_hour_count": 1,
+                            "within_half_day_count": 0,
+                            "same_day_count": 0,
+                            "next_day_count": 0,
+                            "journey_time_bands": {"under_one_hour": {"count": 1, "mean": 1800}},
                             "within_24_hours_count": 1,
                         },
                     },
@@ -607,7 +710,12 @@ class TestMetricsXlsxView(MetricsViewTestCase):
             "Publications",
             "First publication",
             "Latest publication",
+            "Under 1 hour",
+            "Within half day",
+            "Same day",
+            "Next day",
             "Outliers",
+            "Within 24 hours",
             "Submissions",
             "Court publications",
             "Court lifecycle",
@@ -626,6 +734,12 @@ class TestMetricsXlsxView(MetricsViewTestCase):
             "mean": 3600,
             "median": 3600,
             "sum": 7200,
+            "journey_time_bands.under_one_hour.count": 1,
+            "journey_time_bands.under_one_hour.mean": 1800,
+            "under_one_hour_count": 1,
+            "within_half_day_count": 0,
+            "same_day_count": 0,
+            "next_day_count": 0,
             "within_24_hours_count": 1,
         }
 

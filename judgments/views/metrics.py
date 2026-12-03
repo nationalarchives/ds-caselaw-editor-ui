@@ -17,7 +17,6 @@ from judgments.utils import api_client
 from judgments.utils.metrics_xlsx import build_metrics_workbook
 
 MetricBucketing = Literal["daily", "monthly"]
-OUTLIER_THRESHOLD_SECONDS = 86400
 
 
 class DisplayValue(TypedDict):
@@ -30,6 +29,67 @@ class PercentageValue(DisplayValue):
     denominator: int
 
 
+class JourneyTimeBand(TypedDict):
+    key: str
+    label: str
+    description: str
+    count_field: str
+    table_label: str
+    sheet_name: str
+
+
+JOURNEY_TIME_BANDS: tuple[JourneyTimeBand, ...] = (
+    {
+        "key": "under_one_hour",
+        "label": "Under an hour",
+        "description": "< 3,600 seconds",
+        "count_field": "under_one_hour_count",
+        "table_label": "under an hour",
+        "sheet_name": "Under 1 hour",
+    },
+    {
+        "key": "within_half_day",
+        "label": "Within half a day",
+        "description": "3,600-12,600 seconds",
+        "count_field": "within_half_day_count",
+        "table_label": "within half a day",
+        "sheet_name": "Within half day",
+    },
+    {
+        "key": "same_day",
+        "label": "Same day",
+        "description": "12,600.1-43,200 seconds",
+        "count_field": "same_day_count",
+        "table_label": "on the same day",
+        "sheet_name": "Same day",
+    },
+    {
+        "key": "next_day",
+        "label": "Next day",
+        "description": "43,200.1-86,400 seconds",
+        "count_field": "next_day_count",
+        "table_label": "on the next day",
+        "sheet_name": "Next day",
+    },
+    {
+        "key": "over_24_hours",
+        "label": "2+ days",
+        "description": "> 86,400 seconds",
+        "count_field": "over_24_hours_count",
+        "table_label": "over 1 day",
+        "sheet_name": "Outliers",
+    },
+    {
+        "key": "within_24_hours",
+        "label": "Combined total under 24 hours",
+        "description": "≤ 86,400 seconds",
+        "count_field": "within_24_hours_count",
+        "table_label": "within 24 hours",
+        "sheet_name": "Within 24 hours",
+    },
+)
+
+
 class MetricRow(TypedDict, total=False):
     period: str
     period_raw: str
@@ -37,17 +97,17 @@ class MetricRow(TypedDict, total=False):
     total: int
     mean: DisplayValue | None
     median: DisplayValue | None
-    within_24_hours_percentage: PercentageValue | None
+    journey_time_percentages: dict[str, PercentageValue | None]
 
 
 class MetricTable(TypedDict):
     label: str
     rows: list[MetricRow]
     total_row: MetricRow | None
-    show_within_24_hours_percentage: bool
+    journey_time_bands: tuple[JourneyTimeBand, ...]
 
 
-class OutlierMetricRow(TypedDict):
+class JourneyTimeMetricRow(TypedDict):
     period: str
     period_raw: str
     count: int
@@ -58,9 +118,13 @@ class OutlierMetricRow(TypedDict):
     standard_deviation: DisplayValue | None
 
 
-class OutlierMetricTable(TypedDict):
-    rows: list[OutlierMetricRow]
-    total_row: OutlierMetricRow | None
+class JourneyTimeMetricTable(TypedDict):
+    label: str
+    table_label: str
+    description: str
+    sheet_name: str
+    rows: list[JourneyTimeMetricRow]
+    total_row: JourneyTimeMetricRow | None
 
 
 class PublicationCountRow(TypedDict):
@@ -108,6 +172,7 @@ class CourtLifecycleMetricTable(TypedDict):
     type: str
     rows: list[CourtLifecycleMetricRow]
     total_row: CourtLifecycleMetricRow | None
+    journey_time_bands: tuple[JourneyTimeBand, ...]
 
 
 class MetricFilters(TypedDict):
@@ -386,7 +451,7 @@ class BaseMetricsView(TemplateView):
         metrics: dict[str, MetricStatistics],
         bucketing: MetricBucketing,
         *,
-        include_within_24_hours_percentage: bool = False,
+        include_journey_time_percentages: bool = False,
         exclude_over_24_hours_from_mean: bool = False,
     ) -> tuple[list[MetricRow], MetricRow | None]:
         rows: list[MetricRow] = []
@@ -400,11 +465,12 @@ class BaseMetricsView(TemplateView):
                 ),
                 "median": cls._display_duration(values["median"]),
             }
-            if include_within_24_hours_percentage:
-                row["within_24_hours_percentage"] = cls._display_percentage(
-                    values["within_24_hours_count"],
-                    values["count"],
-                )
+            if include_journey_time_percentages:
+                raw_values = cast("dict[str, Any]", values)
+                row["journey_time_percentages"] = {
+                    band["key"]: cls._display_percentage(raw_values.get(band["count_field"]), values["count"])
+                    for band in JOURNEY_TIME_BANDS
+                }
             rows.append(row)
         return cls._split_total_row(rows, lambda row: row["period_raw"])
 
@@ -415,19 +481,19 @@ class BaseMetricsView(TemplateView):
         metrics: dict[str, MetricStatistics],
         bucketing: MetricBucketing,
         *,
-        show_within_24_hours_percentage: bool,
+        show_journey_time_percentages: bool,
     ) -> MetricTable:
         rows, total_row = cls._format_duration_metrics(
             metrics,
             bucketing,
-            include_within_24_hours_percentage=show_within_24_hours_percentage,
-            exclude_over_24_hours_from_mean=show_within_24_hours_percentage,
+            include_journey_time_percentages=show_journey_time_percentages,
+            exclude_over_24_hours_from_mean=show_journey_time_percentages,
         )
         return {
             "label": label,
             "rows": rows,
             "total_row": total_row,
-            "show_within_24_hours_percentage": show_within_24_hours_percentage,
+            "journey_time_bands": JOURNEY_TIME_BANDS if show_journey_time_percentages else (),
         }
 
     @classmethod
@@ -454,30 +520,45 @@ class BaseMetricsView(TemplateView):
             "label": "Submissions before first publication",
             "rows": dated_rows,
             "total_row": total_row,
-            "show_within_24_hours_percentage": False,
+            "journey_time_bands": (),
         }
 
     @classmethod
-    def _outlier_table(
+    def _journey_time_tables(
         cls,
         metrics: dict[str, MetricStatistics],
         bucketing: MetricBucketing,
-    ) -> OutlierMetricTable:
-        rows: list[OutlierMetricRow] = [
-            {
-                "period": cls._format_period(period, bucketing),
-                "period_raw": period,
-                "count": values["over_24_hours_count"] or 0,
-                "minimum": cls._display_duration(values["over_24_hours_minimum"]),
-                "maximum": cls._display_duration(values["over_24_hours_maximum"]),
-                "mean": cls._display_duration(values["over_24_hours_mean"]),
-                "median": cls._display_duration(values["over_24_hours_median"]),
-                "standard_deviation": cls._display_duration(values["over_24_hours_standard_deviation"]),
-            }
-            for period, values in cls._ordered_items(metrics)
-        ]
-        dated_rows, total_row = cls._split_total_row(rows, lambda row: row["period_raw"])
-        return {"rows": dated_rows, "total_row": total_row}
+    ) -> list[JourneyTimeMetricTable]:
+        tables: list[JourneyTimeMetricTable] = []
+        for band in JOURNEY_TIME_BANDS:
+            rows: list[JourneyTimeMetricRow] = []
+            for period, values in cls._ordered_items(metrics):
+                raw_values = cast("dict[str, Any]", values)
+                band_values = (raw_values.get("journey_time_bands") or {}).get(band["key"], {})
+                rows.append(
+                    {
+                        "period": cls._format_period(period, bucketing),
+                        "period_raw": period,
+                        "count": band_values.get("count", raw_values.get(band["count_field"]) or 0),
+                        "minimum": cls._display_duration(band_values.get("minimum")),
+                        "maximum": cls._display_duration(band_values.get("maximum")),
+                        "mean": cls._display_duration(band_values.get("mean")),
+                        "median": cls._display_duration(band_values.get("median")),
+                        "standard_deviation": cls._display_duration(band_values.get("standard_deviation")),
+                    },
+                )
+            dated_rows, total_row = cls._split_total_row(rows, lambda row: row["period_raw"])
+            tables.append(
+                {
+                    "label": band["label"],
+                    "table_label": band["table_label"],
+                    "description": band["description"],
+                    "sheet_name": band["sheet_name"],
+                    "rows": dated_rows,
+                    "total_row": total_row,
+                },
+            )
+        return tables
 
     @classmethod
     def _publication_count_rows(
@@ -687,7 +768,7 @@ class MetricsView(BaseMetricsView):
                 "Time to first publication",
                 first_publication,
                 filters["bucketing"],
-                show_within_24_hours_percentage=True,
+                show_journey_time_percentages=True,
             ),
         }
 
@@ -702,7 +783,7 @@ class JourneyMetricsView(BaseMetricsView):
         court_definitions: list[CourtDefinition],
     ) -> dict[str, Any]:
         if filters is None:
-            return {"lifecycle_metrics": [], "submission_metrics": None, "outlier_metrics": None}
+            return {"lifecycle_metrics": [], "submission_metrics": None, "journey_time_metrics": []}
 
         search_parameters = SearchParameters(court=",".join(filters["courts"]) or None)
         first_publication = self._get_metric("tdr_to_first_publish", filters, search_parameters)
@@ -714,18 +795,17 @@ class JourneyMetricsView(BaseMetricsView):
                     "Time to first publication",
                     first_publication,
                     filters["bucketing"],
-                    show_within_24_hours_percentage=True,
+                    show_journey_time_percentages=True,
                 ),
                 self._duration_table(
                     "Time to latest publication",
                     latest_publication,
                     filters["bucketing"],
-                    show_within_24_hours_percentage=False,
+                    show_journey_time_percentages=False,
                 ),
             ],
             "submission_metrics": self._submission_table(submissions, filters["bucketing"]),
-            "outlier_metrics": self._outlier_table(first_publication, filters["bucketing"]),
-            "outlier_threshold": self._format_duration(OUTLIER_THRESHOLD_SECONDS),
+            "journey_time_metrics": self._journey_time_tables(first_publication, filters["bucketing"]),
         }
 
 
@@ -806,13 +886,13 @@ class CourtMetricsView(BaseMetricsView):
                 "Time to first publication",
                 self._get_metric("tdr_to_first_publish", filters, search_parameters),
                 filters["bucketing"],
-                show_within_24_hours_percentage=True,
+                show_journey_time_percentages=True,
             )
             latest_table = self._duration_table(
                 "Time to latest publication",
                 self._get_metric("tdr_to_latest_publish", filters, search_parameters),
                 filters["bucketing"],
-                show_within_24_hours_percentage=False,
+                show_journey_time_percentages=False,
             )
             lifecycle_rows, lifecycle_total = self._combine_court_lifecycle_metrics(first_table, latest_table)
             lifecycle_tables.append(
@@ -821,6 +901,7 @@ class CourtMetricsView(BaseMetricsView):
                     "type": court["type"],
                     "rows": lifecycle_rows,
                     "total_row": lifecycle_total,
+                    "journey_time_bands": JOURNEY_TIME_BANDS,
                 },
             )
 
