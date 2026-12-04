@@ -1,19 +1,20 @@
 {% from "components/heading.jinja" import heading %}
-{% macro lifecycle_metric_row(row, show_within_24_hours_percentage=False) %}
+{% macro lifecycle_metric_row(row, journey_time_bands=()) %}
   <tr>
     <td title="{{ row.period_raw }}">{{ row.period }}</td>
     <td>{{ row.count|intcomma }}</td>
-    {% if show_within_24_hours_percentage %}
+    {% for band in journey_time_bands %}
       <td>
-        {% if row.within_24_hours_percentage is not none %}
-          <span title="{{ row.within_24_hours_percentage.numerator|intcomma }} of {{ row.within_24_hours_percentage.denominator|intcomma }} journeys">
-            {{ row.within_24_hours_percentage.display }}
+        {% set percentage = row.journey_time_percentages[band.key] %}
+        {% if percentage is not none %}
+          <span title="{{ percentage.numerator|intcomma }} of {{ percentage.denominator|intcomma }} journeys">
+            {{ percentage.display }}
           </span>
         {% else %}
           No data
         {% endif %}
       </td>
-    {% endif %}
+    {% endfor %}
     <td>
       {% if row.median is not none %}
         <span title="{{ row.median.raw }} seconds">{{ row.median.display }}</span>
@@ -39,11 +40,11 @@
           <tr>
             <th>Period</th>
             <th>Documents measured</th>
-            {% if metrics.show_within_24_hours_percentage %}
-              <th>First publication within 24 hours</th>
-            {% endif %}
+            {% for band in metrics.journey_time_bands %}
+              <th title="{{ band.description }}">{{ band.label }}</th>
+            {% endfor %}
             <th>Median time</th>
-            {% if metrics.show_within_24_hours_percentage %}
+            {% if metrics.journey_time_bands %}
               <th>Mean time (within 24 hours)</th>
             {% else %}
               <th>Mean time</th>
@@ -52,15 +53,15 @@
         </thead>
         <tbody>
           {% for row in metrics.rows %}
-            {{ lifecycle_metric_row(row, metrics.show_within_24_hours_percentage) }}
+            {{ lifecycle_metric_row(row, metrics.journey_time_bands) }}
           {% else %}
             <tr>
-              <td colspan="{{ 5 if metrics.show_within_24_hours_percentage else 4 }}">No metrics available for this period.</td>
+              <td colspan="{{ 4 + metrics.journey_time_bands|length }}">No metrics available for this period.</td>
             </tr>
           {% endfor %}
         </tbody>
         {% if metrics.total_row %}
-          <tfoot>{{ lifecycle_metric_row(metrics.total_row, metrics.show_within_24_hours_percentage) }}</tfoot>
+          <tfoot>{{ lifecycle_metric_row(metrics.total_row, metrics.journey_time_bands) }}</tfoot>
         {% endif %}
       </table>
     </div>

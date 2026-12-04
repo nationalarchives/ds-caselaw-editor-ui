@@ -6,7 +6,7 @@
     No data
   {% endif %}
 {% endmacro %}
-{% macro outlier_row(row) %}
+{% macro journey_time_row(row) %}
   <tr>
     <td title="{{ row.period_raw }}">{{ row.period }}</td>
     <td>{{ row.count|intcomma }}</td>
@@ -22,9 +22,10 @@
     <td>{{ duration(row.standard_deviation) }}</td>
   </tr>
 {% endmacro %}
-{% macro outlier_metrics_table(metrics=None, threshold=None) %}
+{% macro journey_time_metrics_table(metrics=None) %}
   <section>
-    {{ heading(tag="h2", content="First publication journeys over " ~ threshold) }}
+    {{ heading(tag="h2", content="First publication journeys " ~ metrics.table_label) }}
+    <p>{{ metrics.description }}</p>
     <div class="table">
       <table>
         <thead>
@@ -39,14 +40,14 @@
         </thead>
         <tbody>
           {% for row in metrics.rows %}
-            {{ outlier_row(row) }}
+            {{ journey_time_row(row) }}
           {% else %}
             <tr>
-              <td colspan="6">No journeys over {{ threshold }} are available for this period.</td>
+              <td colspan="6">No journeys {{ metrics.table_label }} are available for this period.</td>
             </tr>
           {% endfor %}
         </tbody>
-        {% if metrics.total_row %}<tfoot>{{ outlier_row(metrics.total_row) }}</tfoot>{% endif %}
+        {% if metrics.total_row %}<tfoot>{{ journey_time_row(metrics.total_row) }}</tfoot>{% endif %}
       </table>
     </div>
   </section>
