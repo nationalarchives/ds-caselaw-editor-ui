@@ -21,7 +21,10 @@ def open_visual_page(page: Page, visual_page: VisualPage, enabled_flag: str | No
     if enabled_flag is not None:
         baseline_response = page.goto(url_with_flag_overrides(visual_page.path))
         assert baseline_response is not None
-        assert baseline_response.ok, f"Visual page returned HTTP {baseline_response.status}: {baseline_response.url}"
+        assert baseline_response.status == visual_page.baseline_status, (
+            f"Visual page returned HTTP {baseline_response.status}, "
+            f"expected {visual_page.baseline_status}: {baseline_response.url}"
+        )
     response = page.goto(url_with_flag_overrides(visual_page.path, enabled_flag))
     assert response is not None
     assert response.ok, f"Visual page returned HTTP {response.status}: {response.url}"
