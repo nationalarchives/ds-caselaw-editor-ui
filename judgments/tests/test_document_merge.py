@@ -15,6 +15,7 @@ from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
 from factories import make_editor
+from lxml import etree
 from waffle.testutils import override_flag
 
 from judgments.feature_flags import DOCUMENT_MERGE_FLAG
@@ -118,9 +119,15 @@ def document_stub(uri, metadata, identifiers=None, **attributes):
 class TestMergeComparison(TestCase):
     def test_search_result_judges_use_available_metadata(self):
         result = SimpleNamespace(metadata=SimpleNamespace(judges=SimpleNamespace(values=["Judge One", "Judge Two"])))
+        result_without_metadata_fields = SimpleNamespace(
+            metadata=SimpleNamespace(
+                node=etree.fromstring("<property-result><published>true</published></property-result>"),
+            ),
+        )
 
         assert search_result_judge_names(result) == ["Judge One", "Judge Two"]
         assert search_result_judge_names(SimpleNamespace(metadata=SimpleNamespace())) is None
+        assert search_result_judge_names(result_without_metadata_fields) is None
 
     def test_comparison_highlights_metadata_identifiers_and_submitter_changes(self):
         target = document_stub(
@@ -647,14 +654,14 @@ class TestDocumentMergeViews(TestCase):
         assert response.status_code == 200
         self.assertContains(
             response,
-            '<span class="merge-comparison-table__heading">Incoming document '
-            '<div class="badge badge--success badge--small">Published</div></span>',
+            '<div class="merge-comparison-table__heading">Incoming document '
+            '<div class="badge badge--success badge--small">Published</div></div>',
             html=True,
         )
         self.assertContains(
             response,
-            '<span class="merge-comparison-table__heading">Post-merge '
-            '<div class="badge badge--info badge--small">New</div></span>',
+            '<div class="merge-comparison-table__heading">Post-merge '
+            '<div class="badge badge--info badge--small">New</div></div>',
             html=True,
         )
         assert "Changed?" in content

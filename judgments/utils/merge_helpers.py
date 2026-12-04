@@ -95,7 +95,10 @@ def search_result_judge_names(result) -> list[str] | None:
         judges = getattr(metadata, "judges", None)
         return list(getattr(judges, "values", []) or []) if judges is not None else None
 
-    fields = unpack_all_metadata_fields_from_etree(metadata_fields_node.find(".//metadata_fields"))
+    metadata_fields = metadata_fields_node.find(".//metadata_fields")
+    if metadata_fields is None:
+        return None
+    fields = unpack_all_metadata_fields_from_etree(metadata_fields)
     resolved = fields.resolve("judges")
     if not resolved.has_any_claims:
         return None
