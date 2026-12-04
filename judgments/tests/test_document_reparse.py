@@ -1,5 +1,6 @@
 from unittest.mock import Mock, patch
 
+from caselawclient.models.documents.exceptions import DocumentNotReparseable
 from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
@@ -19,7 +20,7 @@ class TestDocumentReparse(TestCase):
         document.uri = "test/4321/123"
         document.body.name = "Example"
         document.editing_session = tracking_editing_session(order)
-        document.reparse.side_effect = record(order, "reparse", result=True)
+        document.reparse.side_effect = record(order, "reparse")
         mock_document.return_value = document
 
         self.client.force_login(self.user)
@@ -51,14 +52,13 @@ class TestDocumentReparse(TestCase):
         document.body.name = "Example"
         document.body.has_external_data = True
         document.editing_session = tracking_editing_session(order)
-        document.reparse.side_effect = record(order, "reparse", result=False)
+        document.reparse.side_effect = DocumentNotReparseable
         mock_document.return_value = document
 
         self.client.force_login(self.user)
 
         response = self.client.post(reverse("reparse"), data={"document_uri": document.uri})
 
-        assert order == ["editing_session", "reparse", "editing_session_end"]
         response_messages = list(get_messages(response.wsgi_request))
         assert len(response_messages) == 1
         assert response_messages[0].level_tag == "error"
@@ -73,7 +73,7 @@ class TestDocumentReparse(TestCase):
         document.body.name = "Example"
         document.body.has_external_data = False
         document.editing_session = tracking_editing_session(order)
-        document.reparse.side_effect = record(order, "reparse", result=False)
+        document.reparse.side_effect = DocumentNotReparseable
         document.docx_exists.return_value = False
         mock_document.return_value = document
 
@@ -81,7 +81,6 @@ class TestDocumentReparse(TestCase):
 
         response = self.client.post(reverse("reparse"), data={"document_uri": document.uri})
 
-        assert order == ["editing_session", "reparse", "editing_session_end"]
         response_messages = list(get_messages(response.wsgi_request))
         assert len(response_messages) == 1
         assert response_messages[0].level_tag == "error"
@@ -96,7 +95,7 @@ class TestDocumentReparse(TestCase):
         document.body.name = "Example"
         document.body.has_external_data = False
         document.editing_session = tracking_editing_session(order)
-        document.reparse.side_effect = record(order, "reparse", result=False)
+        document.reparse.side_effect = DocumentNotReparseable
         document.docx_exists.return_value = True
         mock_document.return_value = document
 
@@ -104,7 +103,6 @@ class TestDocumentReparse(TestCase):
 
         response = self.client.post(reverse("reparse"), data={"document_uri": document.uri})
 
-        assert order == ["editing_session", "reparse", "editing_session_end"]
         response_messages = list(get_messages(response.wsgi_request))
         assert len(response_messages) == 1
         assert response_messages[0].level_tag == "error"

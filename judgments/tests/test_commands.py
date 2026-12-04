@@ -1,6 +1,7 @@
 from unittest.mock import Mock, call, patch
 
 from caselawclient.errors import MarklogicCheckoutConflictError
+from caselawclient.models.documents.exceptions import DocumentNotReparseable
 from django.core.management import call_command
 from django.test import TestCase
 from editing import editing_order, record, tracking_editing_session
@@ -125,7 +126,7 @@ class CommandsTestCase(TestCase):
         ready = Mock()
         busy.editing_session = checked_out_session
         ready.editing_session = tracking_editing_session(order)
-        ready.reparse.side_effect = record(order, "reparse", result=True)
+        ready.reparse.side_effect = record(order, "reparse")
         mock_api_client.get_document_by_uri.side_effect = [busy, ready]
 
         call_command("reparse_next_in_reparse_queue", max_try=2, max_parse=8)
@@ -136,6 +137,30 @@ class CommandsTestCase(TestCase):
         assert run_log.documents_attempted == 1
         assert order == ["editing_session", "reparse", "editing_session_end"]
         mock_sleep.assert_called()
+
+    @patch("judgments.management.commands.reparse_next_in_reparse_queue.time.sleep")
+    @patch("judgments.management.commands.reparse_next_in_reparse_queue.api_client")
+    def test_reparse_records_an_ineligible_document_as_skipped(self, mock_api_client, mock_sleep):
+        mock_api_client.get_highest_parser_version.return_value = (1, 2)
+        mock_api_client.get_count_pending_parse_for_version.return_value = 1
+        mock_api_client.get_documents_pending_parse_for_version.return_value = [
+            ["uri"],
+            ["/not-reparseable.xml"],
+        ]
+
+        document = Mock()
+        document.editing_session = tracking_editing_session(editing_order())
+        document.reparse.side_effect = DocumentNotReparseable("Missing DOCX")
+        mock_api_client.get_document_by_uri.return_value = document
+
+        call_command("reparse_next_in_reparse_queue", max_try=1, max_parse=8)
+
+        run_log = BulkReparseRunLog.objects.get()
+        assert run_log.status == RunStatus.FINISHED
+        assert run_log.documents_skipped == 1
+        assert run_log.documents_attempted == 0
+        assert "Skipped /not-reparseable.xml: Missing DOCX" in run_log.detail
+        mock_sleep.assert_called_once()
 
     @patch("judgments.management.commands.assign_missing_fclids.api_client")
     def test_assign_fclids_skips_a_checked_out_document_and_stops(self, mock_api_client):
