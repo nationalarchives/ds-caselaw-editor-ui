@@ -6,6 +6,7 @@ class VisualPage:
     name: str
     path: str
     clip: dict[str, int] | None = None
+    baseline_status: int = 200
 
 
 VISUAL_PAGES = {
@@ -36,7 +37,10 @@ VISUAL_PAGES = {
         VisualPage("judgment_unpublished_page", "/eat/2023/1/unpublished"),
         VisualPage("judgment_uploaded_page", "/eat/2023/1/uploaded"),
         VisualPage("search_results_page", "/results?search_filter=default&query=Imperial"),
+        VisualPage("judgment_merge_page", "/eat/2023/1/merge", baseline_status=404),
+        VisualPage("judgment_merge_review_page", "/eat/2023/1/merge/review?target=eat/2023/124", baseline_status=404),
+        VisualPage("judgment_merge_success_page", "/eat/2023/1/merge/success?target=eat/2023/124", baseline_status=404),
     )
 }
 
-BASELINE_PAGE_NAMES = tuple(VISUAL_PAGES)
+BASELINE_PAGE_NAMES = tuple(name for name, page in VISUAL_PAGES.items() if page.baseline_status == 200)
