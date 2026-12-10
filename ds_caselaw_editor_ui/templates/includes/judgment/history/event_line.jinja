@@ -45,7 +45,7 @@
               Unknown agent
             {% endif %}
           • <a class="document-history__event-debug-toggle"
-    data-target-event="{{ event.event_sequence_number }}">Debug</a></small>
+               data-target-event="{{ event.event_sequence_number }}">Debug</a></small>
         </p>
         <div id="event-debug-v{{ event.event_sequence_number }}" hidden>
           <pre class="muted">{{ event.data|render_json }}</pre>
