@@ -31,4 +31,4 @@ openpyxl==3.1.5
 # Type stubs
 mypy-boto3-s3==1.44.6
 mypy-boto3-sns==1.44.0
-types-pytz==2026.6.0.20261122
+types-pytz==2026.6.0.20261202
