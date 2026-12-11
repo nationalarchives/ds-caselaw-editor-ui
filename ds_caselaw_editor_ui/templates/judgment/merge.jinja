@@ -13,7 +13,7 @@
       show_background=false) }}
     {% call notification(icon=False) %}
       {{ heading(tag="h2", content="What happens when you merge?") }}
-      <p>The incoming document’s metadata will become the new published record, no changes are made to the judgment text.</p>
+      <p>The incoming document's content becomes a new version of the existing record.</p>
       <p>Previous versions of the existing record remain available in its document history.</p>
     {% endcall %}
     {% if total > 0 %}
