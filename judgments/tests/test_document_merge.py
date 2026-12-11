@@ -449,7 +449,7 @@ class TestDocumentMergeViews(TestCase):
         content = response.content.decode("utf-8")
         assert response.status_code == 200
         assert "Merge successful" in content
-        assert "The incoming judgment has been merged into the existing record." in content
+        assert "The incoming document has been merged into the existing record." in content
         assert "The existing record now contains the updated content." in content
         assert f'href="{reverse("full-text-html", kwargs={"document_uri": target.uri})}"' in content
         assert "judgment-metadata-panel" not in content
