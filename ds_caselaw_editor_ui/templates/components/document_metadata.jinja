@@ -8,8 +8,7 @@
 {% from "components/document_metadata_item.jinja" import document_metadata_item %}
 {% from "components/document_metadata_claim_section.jinja" import metadata_claim_section with context %}
 {% from "components/form_actions.jinja" import form_actions %}
-{% from "components/document_metadata_legacy.jinja" import legacy_document_metadata with context %}
-{% macro editable_document_metadata(document=None) %}
+{% macro document_metadata(document=None) %}
   {% set metadata = document.metadata if document.metadata is defined else {} %}
   {% set identifiers = document.identifiers if document.identifiers is defined else none %}
   {% set preferred_identifier = identifiers.preferred() if identifiers else none %}
@@ -254,11 +253,4 @@
       {% endif %}
     </div>
   </div>
-{% endmacro %}
-{% macro document_metadata(document=None) %}
-  {% if metadata_aside_judges_enabled|default(false) %}
-    {{ editable_document_metadata(document) }}
-  {% else %}
-    {{ legacy_document_metadata(document) }}
-  {% endif %}
 {% endmacro %}

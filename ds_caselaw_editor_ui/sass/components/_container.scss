@@ -10,7 +10,7 @@
     display: none;
   }
 
-  &--metadata-panel-editing {
+  &--metadata-panel {
     @media (min-width: $grid-breakpoint-medium) {
       .main-container__content {
         min-width: 0;
