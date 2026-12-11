@@ -82,7 +82,7 @@
           placeholder="Merged from " ~ document.uri,
           hint="Stored on the new version of the existing record. Leave this blank to use the placeholder text.") }}
         {% call form_actions(classes="merge-journey__actions") %}
-          {{ button(content="Merge", disabled=not user|can_edit) }}
+          {{ button(content=merge_button_label, disabled=not user|can_edit) }}
           {{ button(href=url('merge-document', document.uri), variant="secondary", content="Back") }}
           {{ open_existing_record_link(target) }}
         {% endcall %}
