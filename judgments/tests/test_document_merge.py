@@ -7,6 +7,7 @@ from caselawclient.errors import InvalidContentHashError, MarklogicCheckoutConfl
 from caselawclient.factories import DocumentBodyFactory, JudgmentFactory
 from caselawclient.models.documents import DocumentURIString
 from caselawclient.models.documents.exceptions import DocumentMergeNotPossibleError
+from caselawclient.models.documents.merge import DocumentMerge
 from caselawclient.models.documents.metadata.base import MultipleMetadata, SingleMetadata
 from caselawclient.models.judgments import Judgment
 from caselawclient.search_parameters import SearchParameters
@@ -20,12 +21,6 @@ from waffle.testutils import override_flag
 
 from judgments.feature_flags import DOCUMENT_MERGE_FLAG
 from judgments.utils.merge_helpers import (
-    IDENTIFIER_ADDITION,
-    IDENTIFIER_ADDITIONS,
-    IDENTIFIER_REPLACEMENT,
-    MULTIPLE_VALUE_CHANGE,
-    PROPERTY_REPLACEMENT,
-    SINGLE_VALUE_CHANGE,
     MergeComparisonRow,
     MergeComparisonSection,
     build_merge_comparison,
@@ -101,7 +96,7 @@ def identifier(schema_name, value, *, allow_multiple=False, deprecated=False):
     )
 
 
-def document_stub(uri, metadata, identifiers=None, **attributes):
+def document_stub(uri, metadata, identifiers=None, *, preview=None, **attributes):
     document = SimpleNamespace(
         uri=uri,
         metadata=metadata,
@@ -110,7 +105,9 @@ def document_stub(uri, metadata, identifiers=None, **attributes):
         source_email=attributes.get("source_email", ""),
         consignment_reference=attributes.get("consignment_reference", ""),
         api_client=Mock(),
+        merge=Mock(spec=DocumentMerge),
     )
+    document.merge.preview.return_value = preview or document
     stored_properties = attributes.get("properties", {})
     document.api_client.get_property.side_effect = lambda _uri, name: stored_properties.get(name, "")
     return document
@@ -141,7 +138,7 @@ class TestMergeComparison(TestCase):
             source_name="Old submitter",
             source_email="old@example.com",
             consignment_reference="TDR-OLD",
-            properties={"source-organisation": "Old court", "transfer-received-at": "2020-01-01"},
+            properties={"source-organisation": "Old court", "transfer-received-at": "2020-01-01T10:00:00Z"},
         )
         source = document_stub(
             "source/1",
@@ -157,59 +154,59 @@ class TestMergeComparison(TestCase):
             source_name="New submitter",
             source_email="",
             consignment_reference="TDR-OLD",
-            properties={"source-organisation": "", "transfer-received-at": "2024-05-01"},
+            properties={"source-organisation": "", "transfer-received-at": "2024-05-01T12:30:00Z"},
         )
 
         sections = {section.title: section for section in build_merge_comparison(target, source)}
 
+        source.merge.preview.assert_called_once_with(target)
+
         metadata = {row.label: row for row in sections["Case metadata"].rows}
         assert metadata["Title"] == MergeComparisonRow(
             label="Title",
-            target_values=["Target title"],
-            source_values=["Source title"],
+            current_values=["Target title"],
+            incoming_values=["Source title"],
+            post_merge_values=["Source title"],
             changed=True,
-            detail=SINGLE_VALUE_CHANGE,
         )
         assert metadata["Date"].changed is False
-        assert metadata["Date"].target_values == ["2 Jan 2024"]
+        assert metadata["Date"].current_values == ["2 Jan 2024"]
         assert metadata["Judges"] == MergeComparisonRow(
             label="Judges",
-            target_values=["Ada"],
-            source_values=["Ada", "Grace"],
+            current_values=["Ada"],
+            incoming_values=["Ada", "Grace"],
+            post_merge_values=["Ada", "Grace"],
             changed=True,
-            detail=MULTIPLE_VALUE_CHANGE,
         )
-        assert metadata["Judges"].post_merge_values == ["Ada", "Grace"]
 
         identifiers = {row.label: row for row in sections["Identifiers"].rows}
         assert identifiers["Neutral citation"] == MergeComparisonRow(
             label="Neutral citation",
-            target_values=["[2020] UKSC 1"],
-            source_values=["[2024] UKSC 1"],
+            current_values=["[2020] UKSC 1"],
+            incoming_values=["[2024] UKSC 1"],
+            post_merge_values=["[2024] UKSC 1"],
             changed=True,
-            detail=IDENTIFIER_REPLACEMENT,
         )
-        assert identifiers["Neutral citation"].post_merge_values == ["[2024] UKSC 1"]
 
         properties = {row.label: row for row in sections["Submitter and TDR"].rows}
         assert properties["Submitter name"].changed is True
-        assert properties["Submitter name"].detail == PROPERTY_REPLACEMENT
         assert properties["Submitter email"].changed is False
-        assert properties["Submitter email"].target_values == ["old@example.com"]
+        assert properties["Submitter email"].current_values == ["old@example.com"]
+        assert properties["Submitter email"].incoming_values == []
         assert properties["Submitter email"].post_merge_values == ["old@example.com"]
         assert properties["TDR reference"].changed is False
         assert properties["Submitter organisation"].changed is False
         assert properties["TDR received"] == MergeComparisonRow(
             label="TDR received",
-            target_values=["2020-01-01"],
-            source_values=["2024-05-01"],
+            current_values=["01 Jan 2020 10:00"],
+            incoming_values=["01 May 2024 12:30"],
+            post_merge_values=["01 May 2024 12:30"],
             changed=True,
-            detail=PROPERTY_REPLACEMENT,
         )
 
     def test_blank_note_uses_the_source_uri(self):
         assert merge_annotation_message("  ", "source/1") == "Merged from source/1"
-        assert merge_annotation_message("Keep the citation", "source/1") == "Keep the citation"
+        assert merge_annotation_message("Keep the citation", "source/1") == "Merged from source/1: Keep the citation"
 
     def test_identifier_addition_when_target_has_no_value(self):
         target = document_stub("target/1", [TitleMetadata("Target")], {})
@@ -224,59 +221,11 @@ class TestMergeComparison(TestCase):
 
         assert identifiers["Neutral citation"] == MergeComparisonRow(
             label="Neutral citation",
-            target_values=[],
-            source_values=["[2024] UKSC 1"],
+            current_values=[],
+            incoming_values=["[2024] UKSC 1"],
+            post_merge_values=["[2024] UKSC 1"],
             changed=True,
-            detail=IDENTIFIER_ADDITION,
         )
-
-    def test_multiple_metadata_unchanged_when_source_is_subset(self):
-        target = document_stub("target/1", [JudgesMetadata(["Ada", "Grace"])], {})
-        source = document_stub("source/1", [JudgesMetadata(["Ada"])], {})
-
-        sections = {section.title: section for section in build_merge_comparison(target, source)}
-        judges = sections["Case metadata"].rows[0]
-
-        assert judges.changed is False
-        assert judges.detail == ""
-
-    def test_allow_multiple_identifiers_unchanged_when_source_is_subset(self):
-        target = document_stub(
-            "target/1",
-            [TitleMetadata("Target")],
-            {
-                "judge": identifier("Judge", "Ada", allow_multiple=True),
-                "other": identifier("Judge", "Grace", allow_multiple=True),
-            },
-        )
-        source = document_stub(
-            "source/1",
-            [TitleMetadata("Source")],
-            {"judge": identifier("Judge", "Ada", allow_multiple=True)},
-        )
-
-        sections = {section.title: section for section in build_merge_comparison(target, source)}
-        judge_row = next(row for row in sections["Identifiers"].rows if row.label == "Judge")
-
-        assert judge_row.changed is False
-
-    def test_allow_multiple_identifiers_use_additions_detail(self):
-        target = document_stub(
-            "target/1",
-            [TitleMetadata("Target")],
-            {"judge": identifier("Judge", "Ada", allow_multiple=True)},
-        )
-        source = document_stub(
-            "source/1",
-            [TitleMetadata("Source")],
-            {"judge": identifier("Judge", "Grace", allow_multiple=True)},
-        )
-
-        sections = {section.title: section for section in build_merge_comparison(target, source)}
-        judge_row = sections["Identifiers"].rows[0]
-
-        assert judge_row.changed is True
-        assert judge_row.detail == IDENTIFIER_ADDITIONS
 
     def test_no_identifiers_shows_a_single_placeholder_row(self):
         target = document_stub("target/1", [TitleMetadata("Target")], {})
@@ -286,14 +235,14 @@ class TestMergeComparison(TestCase):
         assert sections["Identifiers"].rows == [
             MergeComparisonRow(
                 label="Identifiers",
-                target_values=[],
-                source_values=[],
+                current_values=[],
+                incoming_values=[],
+                post_merge_values=[],
                 changed=False,
-                detail="",
             ),
         ]
 
-    def test_metadata_only_on_source_appears_in_comparison(self):
+    def test_metadata_only_on_preview_appears_in_comparison(self):
         target = document_stub("target/1", [TitleMetadata("Target title")], {})
         source = document_stub(
             "source/1",
@@ -305,10 +254,10 @@ class TestMergeComparison(TestCase):
         metadata = {row.label: row for row in sections["Case metadata"].rows}
         assert metadata["Notes"] == MergeComparisonRow(
             label="Notes",
-            target_values=[],
-            source_values=["Source-only note"],
+            current_values=[],
+            incoming_values=["Source-only note"],
+            post_merge_values=["Source-only note"],
             changed=True,
-            detail=SINGLE_VALUE_CHANGE,
         )
 
     def test_format_metadata_value_handles_courts_and_empty_values(self):
@@ -635,10 +584,10 @@ class TestDocumentMergeViews(TestCase):
                 rows=[
                     MergeComparisonRow(
                         label="Title",
-                        target_values=["Kept v Document"],
-                        source_values=["Source v Target"],
+                        current_values=["Kept v Document"],
+                        incoming_values=["Source v Target"],
+                        post_merge_values=["Source v Target"],
                         changed=True,
-                        detail=SINGLE_VALUE_CHANGE,
                     ),
                 ],
             ),
@@ -652,20 +601,11 @@ class TestDocumentMergeViews(TestCase):
 
         content = response.content.decode("utf-8")
         assert response.status_code == 200
-        self.assertContains(
-            response,
-            '<div class="merge-comparison-table__heading">Incoming document '
-            '<div class="badge badge--success badge--small">Published</div></div>',
-            html=True,
-        )
-        self.assertContains(
-            response,
-            '<div class="merge-comparison-table__heading">Post-merge '
-            '<div class="badge badge--info badge--small">New</div></div>',
-            html=True,
-        )
+        self.assertContains(response, '<th scope="col">Existing record</th>', html=True)
+        self.assertContains(response, '<th scope="col">Incoming document</th>', html=True)
+        self.assertContains(response, '<th scope="col">Post-merge record</th>', html=True)
         assert "Changed?" in content
-        self.assertContains(response, "What's changed", html=True)
+        self.assertContains(response, "Document metadata", html=True)
         assert content.count("<table>") == 1
         assert "icon__circle-check" in content
         assert "merge-comparison-table__row--changed" in content
@@ -711,7 +651,10 @@ class TestDocumentMergeViews(TestCase):
 
         assert response.status_code == 302
         assert response["Location"] == reverse("merge-document-success", kwargs={"document_uri": target.uri})
-        source.merge_into.assert_called_once_with(DocumentURIString(target.uri), "Duplicate submission")
+        source.merge_into.assert_called_once_with(
+            DocumentURIString(target.uri),
+            "Merged from source/1: Duplicate submission",
+        )
         source.editing_session.assert_not_called()
         assert mock_invalidate_caches.call_args_list == [call(source.uri), call(target.uri)]
         assert list(get_messages(response.wsgi_request)) == []

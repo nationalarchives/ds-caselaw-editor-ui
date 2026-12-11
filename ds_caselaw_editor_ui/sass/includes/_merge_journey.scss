@@ -22,6 +22,10 @@
     margin: $space-6 0;
   }
 
+  &__form {
+    margin-top: $space-8;
+  }
+
   &__record-link {
     display: inline-flex;
     gap: $space-1;

@@ -1,7 +1,6 @@
 {% extends "layouts/judgment.jinja" %}
 {% from "components/heading.jinja" import heading %}
 {% from "components/notification.jinja" import notification %}
-{% from "components/badge.jinja" import badge %}
 {% from "components/button.jinja" import button %}
 {% from "components/note_form.jinja" import note_form %}
 {% from "components/form_actions.jinja" import form_actions %}
@@ -33,27 +32,25 @@
         <p>This comparison shows changes to metadata, not the document text.</p>
       {% endcall %}
     {% endif %}
-    {{ heading(tag="h2", content="What's changed") }}
+    {{ heading(tag="h2", content="Document metadata") }}
     <div class="table merge-comparison-table">
       <table>
         <thead>
           <tr>
             <th scope="col">Field</th>
-            <th scope="col">
-              <div class="merge-comparison-table__heading">Incoming document {{ badge(variant=get_badge_variant_from_status(incoming_status), size="small", content=incoming_status) }}</div>
-            </th>
-            <th scope="col">
-              <div class="merge-comparison-table__heading">Post-merge {{ badge(variant=get_badge_variant_from_status(post_merge_status), size="small", content=post_merge_status) }}</div>
-            </th>
+            <th scope="col">Existing record</th>
+            <th scope="col">Incoming document</th>
+            <th scope="col">Post-merge record</th>
             <th scope="col">Changed?</th>
           </tr>
         </thead>
         <tbody>
-          {% for section in comparison_sections %}
+          {% for section in metadata_comparison_sections %}
             {% for row in section.rows %}
               <tr {% if row.changed %}class="merge-comparison-table__row--changed"{% endif %}>
                 <th scope="row">{{ row.label }}</th>
-                <td>{{ comparison_values(row.source_values) }}</td>
+                <td>{{ comparison_values(row.current_values) }}</td>
+                <td>{{ comparison_values(row.incoming_values) }}</td>
                 <td>{{ comparison_values(row.post_merge_values) }}</td>
                 <td class="merge-comparison-table__changed">
                   {% if row.changed %}
@@ -70,17 +67,51 @@
         </tbody>
       </table>
     </div>
+    {% if submission_comparison_section %}
+      {{ heading(tag="h2", content="Submission data") }}
+      <div class="table merge-comparison-table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Field</th>
+              <th scope="col">Existing document</th>
+              <th scope="col">Incoming document</th>
+              <th scope="col">Changed?</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in submission_comparison_section.rows %}
+              <tr {% if row.changed %}class="merge-comparison-table__row--changed"{% endif %}>
+                <th scope="row">{{ row.label }}</th>
+                <td>{{ comparison_values(row.current_values) }}</td>
+                <td>{{ comparison_values(row.incoming_values) }}</td>
+                <td class="merge-comparison-table__changed">
+                  {% if row.changed %}
+                    <span class="icon icon__circle-check" aria-hidden="true"></span>
+                    <span class="govuk-visually-hidden">Yes</span>
+                  {% else %}
+                    <span aria-hidden="true">—</span>
+                    <span class="govuk-visually-hidden">No</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
     {% if can_merge %}
-      <form action="{{ url('merge') }}" method="post" aria-label="Confirm merge">
+      <form action="{{ url('merge') }}"
+            method="post"
+            aria-label="Confirm merge"
+            class="merge-journey__form">
         {{ csrf_input }}
         <input type="hidden" name="source_uri" value="{{ document.uri }}" />
         <input type="hidden" name="target_uri" value="{{ target.uri }}" />
         {{ note_form(label="Note (optional)",
           field_id="merge-note",
           field_name="note",
-          rows=4,
-          placeholder="Merged from " ~ document.uri,
-          hint="Stored on the new version of the existing record. Leave this blank to use the placeholder text.") }}
+          rows=4) }}
         {% call form_actions(classes="merge-journey__actions") %}
           {{ button(content="Merge", disabled=not user|can_edit) }}
           {{ button(href=url('merge-document', document.uri), variant="secondary", content="Back") }}
