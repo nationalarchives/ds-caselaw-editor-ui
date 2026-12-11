@@ -2,17 +2,14 @@ import uuid
 
 from playwright.sync_api import Page, expect
 
-from judgments.feature_flags import METADATA_ASIDE_JUDGES_FLAG
-
 JUDGMENT_URI = "/eat/2023/1"
 
 
-def test_metadata_aside_judges_editor_form(authenticated_editor_page: Page):
+def test_metadata_side_panel_editor_form(authenticated_editor_page: Page):
     page = authenticated_editor_page
     judge_name = f"E2E Judge {uuid.uuid4()}"
 
     page.goto(JUDGMENT_URI)
-    page.goto(f"{JUDGMENT_URI}?{METADATA_ASIDE_JUDGES_FLAG}=1")
     page.wait_for_load_state("networkidle")
 
     judges_form = page.locator("[data-metadata-compact-form]")

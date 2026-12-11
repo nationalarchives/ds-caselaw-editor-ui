@@ -17,9 +17,7 @@ from django.test import TestCase
 from django.urls import reverse
 from editing import editing_order, record, tracking_editing_session
 from factories import make_editor
-from waffle.testutils import override_flag
 
-from judgments.feature_flags import METADATA_ASIDE_JUDGES_FLAG
 from judgments.views.document_metadata import MetadataFieldDisplayDecorator
 
 
@@ -680,7 +678,6 @@ class TestDocumentMetadata(TestCase):
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
     @patch("judgments.utils.api_client.document_exists")
     @patch("judgments.utils.api_client.get_document_type_from_uri")
-    @override_flag(METADATA_ASIDE_JUDGES_FLAG, active=True)
     def test_document_metadata_post_redirects_to_return_to(self, document_type, document_exists, mock_judgment):
         document_type.return_value = Judgment
         document_exists.return_value = None
@@ -710,45 +707,6 @@ class TestDocumentMetadata(TestCase):
         assert response.status_code == 302
         assert response.headers["Location"] == return_path
         assert order == ["editing_session", "save_metadata_fields", "editing_session_end"]
-
-    @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
-    @patch("judgments.utils.api_client.document_exists")
-    @patch("judgments.utils.api_client.get_document_type_from_uri")
-    @override_flag(METADATA_ASIDE_JUDGES_FLAG, active=False)
-    def test_document_metadata_post_from_aside_ignored_when_flag_inactive(
-        self,
-        document_type,
-        document_exists,
-        mock_judgment,
-    ):
-        document_type.return_value = Judgment
-        document_exists.return_value = None
-
-        judgment = JudgmentFactory.build(
-            uri=DocumentURIString("d-a1b2c3"),
-            body=DocumentBodyFactory.build(name="Test v Tested", court="Court of Testing"),
-        )
-        mock_judgment.return_value = judgment
-
-        self.client.force_login(make_editor())
-
-        return_path = "/d-a1b2c3/html"
-        order = editing_order()
-        with (
-            patch.object(judgment, "editing_session", tracking_editing_session(order)),
-            patch.object(judgment, "save_metadata_fields", side_effect=record(order, "save_metadata_fields")),
-        ):
-            response = self.client.post(
-                reverse("document-metadata", kwargs={"document_uri": judgment.uri}),
-                data={
-                    "return_to": return_path,
-                    "new_claim__judges": ["Lord Justice Example"],
-                },
-            )
-
-        assert response.status_code == 302
-        assert response.headers["Location"] == return_path
-        assert order == []
 
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
     @patch("judgments.utils.api_client.document_exists")

@@ -9,9 +9,7 @@ from caselawclient.search_parameters import SearchParameters
 from django.conf import settings
 from django.http import Http404
 from django.views.generic import TemplateView
-from waffle import flag_is_active
 
-from judgments.feature_flags import METADATA_ASIDE_JUDGES_FLAG
 from judgments.templatetags.document_utils import display_datetime
 from judgments.utils import api_client, editors_dict, extract_version_number_from_filename, get_linked_document_uri
 from judgments.utils.document_list import DocumentListFilters, SavedViewPreset, court_filter_options
@@ -153,12 +151,6 @@ class DocumentViewMixin(TemplateView):
 
         context["linked_document_uri"] = get_linked_document_uri(self.document)
         context["document_type"] = self.document.document_noun.replace(" ", "_")
-        metadata_aside_judges_enabled = flag_is_active(
-            self.request,
-            METADATA_ASIDE_JUDGES_FLAG,
-        )
-        context["metadata_aside_judges_enabled"] = metadata_aside_judges_enabled
-
         context["preferred_ncn"] = self.document.identifiers.preferred(type=NeutralCitationNumber)
 
         if self.document.has_ever_been_published:
@@ -171,12 +163,7 @@ class DocumentViewMixin(TemplateView):
         else:
             context["first_published_date"] = "—"
 
-        if (
-            self.document.document_noun == "judgment"
-            and self.document.metadata
-            and user_can_edit(self.request.user)
-            and metadata_aside_judges_enabled
-        ):
+        if self.document.document_noun == "judgment" and self.document.metadata and user_can_edit(self.request.user):
             context["metadata_judges_section"] = MetadataFieldDisplayDecorator(
                 self.document,
                 self.document.metadata.judges,
