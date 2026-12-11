@@ -114,9 +114,15 @@ class MergeDocumentReviewView(DocumentView):
         context["metadata_aside_judges_enabled"] = False
         context["target"] = self.target
         context["target_title"] = self.target.metadata.title.value or "Untitled document"
-        context["incoming_status"] = self.document.status
-        context["post_merge_status"] = self.target.status
-        context["comparison_sections"] = build_merge_comparison(self.target, self.document)
+        comparison_sections = build_merge_comparison(self.target, self.document)
+        context["comparison_sections"] = comparison_sections
+        context["metadata_comparison_sections"] = [
+            section for section in comparison_sections if section.title != "Submitter and TDR"
+        ]
+        context["submission_comparison_section"] = next(
+            (section for section in comparison_sections if section.title == "Submitter and TDR"),
+            None,
+        )
 
         validation = self.document.merge.check_can_merge_into(self.target)
         context["can_merge"] = bool(validation.success)

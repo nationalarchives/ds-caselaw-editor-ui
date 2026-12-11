@@ -22,6 +22,10 @@
     margin: $space-6 0;
   }
 
+  &__form {
+    margin-top: $space-8;
+  }
+
   &__record-link {
     display: inline-flex;
     gap: $space-1;
@@ -125,6 +129,40 @@
     th,
     td {
       background: brand-colour("pastel-green");
+    }
+  }
+
+  @media (max-width: $grid-breakpoint-medium - 1px) {
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+      width: 100%;
+    }
+
+    tr {
+      border-bottom: 1px solid colour-var("font-base");
+    }
+
+    th,
+    td {
+      text-align: left;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-weight: bold;
+    }
+
+    &__changed {
+      width: auto;
+      text-align: left;
     }
   }
 }
