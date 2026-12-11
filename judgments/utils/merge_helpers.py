@@ -1,5 +1,5 @@
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlencode
 
 from caselawclient.client_helpers.search_helpers import search_and_parse_response
@@ -8,19 +8,13 @@ from caselawclient.models.documents.metadata.fields.unpacker import unpack_all_m
 from caselawclient.models.documents.metadata.types.judges import judge_names_from_field_values
 from django.urls import reverse
 
+from judgments.templatetags.document_utils import display_datetime
 from judgments.utils import api_client
 from judgments.utils.document_list import DocumentListFilters
 from judgments.utils.view_helpers import (
     _search_parameters_from_filters,
     get_search_results_from_filters,
 )
-
-SINGLE_VALUE_CHANGE = "The source value becomes current. The target value stays in the document history."
-MULTIPLE_VALUE_CHANGE = "Both sets are kept. Values only on the source are added."
-IDENTIFIER_REPLACEMENT = "The target identifier will be deprecated and the source identifier becomes current."
-IDENTIFIER_ADDITION = "The source identifier will be added."
-IDENTIFIER_ADDITIONS = "Identifiers only on the source are added. The target keeps its own."
-PROPERTY_REPLACEMENT = "The source value replaces the target's."
 
 
 def merge_review_url(source_uri: str, target_uri: str) -> str:
@@ -29,10 +23,11 @@ def merge_review_url(source_uri: str, target_uri: str) -> str:
 
 
 def merge_annotation_message(note: str, source_uri: str) -> str:
+    merged_from = f"Merged from {source_uri}"
     cleaned_note = note.strip()
     if cleaned_note:
-        return cleaned_note
-    return f"Merged from {source_uri}"
+        return f"{merged_from}: {cleaned_note}"
+    return merged_from
 
 
 INGEST_PROPERTIES = (
@@ -47,19 +42,10 @@ INGEST_PROPERTIES = (
 @dataclass(frozen=True)
 class MergeComparisonRow:
     label: str
-    target_values: list[str]
-    source_values: list[str]
+    current_values: list[str]
+    incoming_values: list[str]
+    post_merge_values: list[str]
     changed: bool
-    detail: str
-
-    @property
-    def post_merge_values(self) -> list[str]:
-        """Return the values that will be current after the merge."""
-        if self.detail in (MULTIPLE_VALUE_CHANGE, IDENTIFIER_ADDITIONS):
-            return self.target_values + [value for value in self.source_values if value not in self.target_values]
-        if not self.changed:
-            return self.target_values
-        return self.source_values
 
 
 @dataclass(frozen=True)
@@ -123,92 +109,68 @@ def _display_values(metadata_item) -> list[str]:
     return displayed
 
 
-def _metadata_row(target_item, source_item) -> MergeComparisonRow:
-    item = target_item or source_item
-    target_values = _display_values(target_item)
-    source_values = _display_values(source_item)
-    if isinstance(item, MultipleMetadata):
-        changed = bool(set(source_values) - set(target_values))
-        detail = MULTIPLE_VALUE_CHANGE if changed else ""
-    else:
-        changed = target_values != source_values
-        detail = SINGLE_VALUE_CHANGE if changed else ""
-
+def _metadata_row(current_item, incoming_item, post_merge_item) -> MergeComparisonRow:
+    item = current_item or incoming_item or post_merge_item
+    current_values = _display_values(current_item)
+    incoming_values = _display_values(incoming_item)
+    post_merge_values = _display_values(post_merge_item)
     return MergeComparisonRow(
         label=item.title,
-        target_values=target_values,
-        source_values=source_values,
-        changed=changed,
-        detail=detail,
+        current_values=current_values,
+        incoming_values=incoming_values,
+        post_merge_values=post_merge_values,
+        changed=current_values != post_merge_values,
     )
 
 
-def _metadata_rows(target, source) -> list[MergeComparisonRow]:
+def _metadata_rows(target, source, preview) -> list[MergeComparisonRow]:
     source_items = {item.key: item for item in source.metadata}
+    preview_items = {item.key: item for item in preview.metadata}
     seen = {item.key for item in target.metadata}
-    paired = [_metadata_row(item, source_items.get(item.key)) for item in target.metadata]
-    extras = [_metadata_row(None, item) for item in source.metadata if item.key not in seen]
+    paired = [_metadata_row(item, source_items.get(item.key), preview_items.get(item.key)) for item in target.metadata]
+    extras = [
+        _metadata_row(None, source_items.get(item.key), item) for item in preview.metadata if item.key not in seen
+    ]
     return paired + extras
 
 
-def _current_identifiers(document) -> dict[str, dict]:
-    grouped: dict[str, dict] = {}
+def _current_identifiers(document) -> dict[str, list[str]]:
+    grouped: dict[str, list[str]] = {}
     for identifier in document.identifiers.values():
         if identifier.deprecated:
             continue
-        group = grouped.setdefault(
-            identifier.schema.name,
-            {"allow_multiple": identifier.schema.allow_multiple, "values": []},
-        )
-        group["allow_multiple"] = identifier.schema.allow_multiple
-        group["values"].append(str(identifier.value))
+        grouped.setdefault(identifier.schema.name, []).append(str(identifier.value))
     return grouped
 
 
-def _identifier_rows(target, source) -> list[MergeComparisonRow]:
-    target_groups = _current_identifiers(target)
-    source_groups = _current_identifiers(source)
-    schema_names = sorted(set(target_groups) | set(source_groups))
+def _identifier_rows(target, source, preview) -> list[MergeComparisonRow]:
+    current_groups = _current_identifiers(target)
+    incoming_groups = _current_identifiers(source)
+    post_merge_groups = _current_identifiers(preview)
+    schema_names = sorted(set(current_groups) | set(incoming_groups) | set(post_merge_groups))
     if not schema_names:
         return [
             MergeComparisonRow(
                 label="Identifiers",
-                target_values=[],
-                source_values=[],
+                current_values=[],
+                incoming_values=[],
+                post_merge_values=[],
                 changed=False,
-                detail="",
             ),
         ]
 
     rows = []
     for schema_name in schema_names:
-        target_group = target_groups.get(schema_name, {"allow_multiple": False, "values": []})
-        source_group = source_groups.get(schema_name, {"allow_multiple": False, "values": []})
-        target_values = target_group["values"]
-        source_values = source_group["values"]
-        allow_multiple = target_group["allow_multiple"] or source_group["allow_multiple"]
-        incoming = set(source_values) - set(target_values)
-
-        if allow_multiple:
-            changed = bool(incoming)
-            detail = IDENTIFIER_ADDITIONS if changed else ""
-        elif incoming and target_values:
-            changed = True
-            detail = IDENTIFIER_REPLACEMENT
-        elif incoming:
-            changed = True
-            detail = IDENTIFIER_ADDITION
-        else:
-            changed = False
-            detail = ""
-
+        current_values = current_groups.get(schema_name, [])
+        incoming_values = incoming_groups.get(schema_name, [])
+        post_merge_values = post_merge_groups.get(schema_name, [])
         rows.append(
             MergeComparisonRow(
                 label=schema_name,
-                target_values=target_values,
-                source_values=source_values,
-                changed=changed,
-                detail=detail,
+                current_values=current_values,
+                incoming_values=incoming_values,
+                post_merge_values=post_merge_values,
+                changed=current_values != post_merge_values,
             ),
         )
     return rows
@@ -219,31 +181,41 @@ def _ingest_property(document, attribute: str | None, property_name: str) -> str
         value = getattr(document, attribute, "") or ""
     else:
         value = document.api_client.get_property(document.uri, property_name) or ""
-    return str(value).strip()
+    text = str(value).strip()
+    if property_name == "transfer-received-at" and text:
+        try:
+            return display_datetime(datetime.fromisoformat(text))
+        except ValueError:
+            return text
+    return text
 
 
 def _property_rows(target, source) -> list[MergeComparisonRow]:
     rows = []
     for label, property_name, attribute in INGEST_PROPERTIES:
-        target_value = _ingest_property(target, attribute, property_name)
-        source_value = _ingest_property(source, attribute, property_name)
-        changed = bool(source_value) and source_value != target_value
+        current_value = _ingest_property(target, attribute, property_name)
+        incoming_value = _ingest_property(source, attribute, property_name)
+        post_merge_value = incoming_value or current_value
+        current_values = [current_value] if current_value else []
+        incoming_values = [incoming_value] if incoming_value else []
+        post_merge_values = [post_merge_value] if post_merge_value else []
         rows.append(
             MergeComparisonRow(
                 label=label,
-                target_values=[target_value] if target_value else [],
-                source_values=[source_value] if source_value else [],
-                changed=changed,
-                detail=PROPERTY_REPLACEMENT if changed else "",
+                current_values=current_values,
+                incoming_values=incoming_values,
+                post_merge_values=post_merge_values,
+                changed=current_values != post_merge_values,
             ),
         )
     return rows
 
 
 def build_merge_comparison(target, source) -> list[MergeComparisonSection]:
+    preview = source.merge.preview(target)
     return [
-        MergeComparisonSection(title="Case metadata", rows=_metadata_rows(target, source)),
-        MergeComparisonSection(title="Identifiers", rows=_identifier_rows(target, source)),
+        MergeComparisonSection(title="Case metadata", rows=_metadata_rows(target, source, preview)),
+        MergeComparisonSection(title="Identifiers", rows=_identifier_rows(target, source, preview)),
         MergeComparisonSection(title="Submitter and TDR", rows=_property_rows(target, source)),
     ]
 
