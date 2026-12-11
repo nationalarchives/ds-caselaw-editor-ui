@@ -16,9 +16,7 @@ from django.test import TestCase
 from django.urls import reverse
 from factories import make_editor
 from jinja2 import PackageLoader
-from waffle.testutils import override_flag
 
-from judgments.feature_flags import METADATA_ASIDE_JUDGES_FLAG
 from judgments.jinja import environment
 from judgments.tests.helpers.metadata_claims import judgment_with_title_claim
 from judgments.utils.metadata_display import MetadataFieldDisplayDecorator
@@ -32,7 +30,6 @@ def form_control_value(element, control_id):
     return form_control(element, control_id).value
 
 
-@override_flag(METADATA_ASIDE_JUDGES_FLAG, active=True)
 class TestMetadataPanel(TestCase):
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
     @patch("judgments.utils.api_client.document_exists")
@@ -103,7 +100,6 @@ class TestMetadataPanel(TestCase):
             document=press_summary,
             preferred_ncn=preferred_ncn,
             user=make_editor(),
-            metadata_aside_judges_enabled=True,
         )
         root = lxml.html.fromstring(rendered)
 
@@ -116,46 +112,6 @@ class TestMetadataPanel(TestCase):
         assert not root.xpath("//button[@data-form-actions-submit]")
         assert press_summary.metadata.title.value in root.text_content()
         assert "[2023] UKSC 1" in root.text_content()
-
-    @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
-    @patch("judgments.utils.api_client.document_exists")
-    @patch("judgments.utils.api_client.get_document_type_from_uri")
-    @override_flag(METADATA_ASIDE_JUDGES_FLAG, active=False)
-    def test_metadata_panel_uses_legacy_interface_when_flag_inactive(
-        self,
-        document_type,
-        document_exists,
-        mock_judgment,
-    ):
-        document_type.return_value = Judgment
-        document_exists.return_value = None
-        judgment = JudgmentFactory.build(
-            uri=DocumentURIString("hvtest/4321/123"),
-            html="<h1>Test Judgment</h1>",
-            body=DocumentBodyFactory.build(name="Test v Tested"),
-        )
-        judgment.body.judges = ["Lord Justice Test"]
-        mock_judgment.return_value = judgment
-        self.client.force_login(make_editor())
-
-        response = self.client.get(
-            reverse("full-text-html", kwargs={"document_uri": judgment.uri}),
-        )
-        root = lxml.html.fromstring(response.content)
-        metadata_aside = root.xpath("//div[contains(@class, 'main-container__aside')]")[0]
-
-        assert response.status_code == 200
-        assert root.xpath("//form[@data-document-edit-form]")
-        assert not metadata_aside.xpath(".//details")
-        assert metadata_aside.xpath(".//div[contains(@class, 'aside__section-heading')]/dt/text()") == [
-            "Metadata",
-            "Identifiers",
-            "Legacy",
-        ]
-        assert not metadata_aside.xpath(".//form[contains(@class, 'aside__metadata-compact-form')]")
-        assert not metadata_aside.xpath(".//form[@id='document-edit-form']")
-        assert not metadata_aside.xpath(".//*[@data-aside-resizer]")
-        assert not root.xpath("//main[contains(@class, 'main-container--metadata-panel-editing')]")
 
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
     @patch("judgments.utils.api_client.document_exists")
@@ -269,7 +225,6 @@ class TestMetadataPanel(TestCase):
         rendered = template.render(
             document=document,
             preferred_ncn=preferred,
-            metadata_aside_judges_enabled=True,
         )
         root = lxml.html.fromstring(rendered)
 
@@ -292,38 +247,7 @@ class TestMetadataPanel(TestCase):
 
         assert root.xpath('//dt[text()="TDR ref"]/following-sibling::dd')[0].text_content().strip() == "TDR-999"
 
-    @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
-    @patch("judgments.utils.api_client.document_exists")
-    @patch("judgments.utils.api_client.get_document_type_from_uri")
-    @override_flag(METADATA_ASIDE_JUDGES_FLAG, active=False)
-    def test_metadata_panel_hides_aside_judges_form_when_flag_inactive(
-        self,
-        document_type,
-        document_exists,
-        mock_judgment,
-    ):
-        document_type.return_value = Judgment
-        document_exists.return_value = None
-
-        judgment = JudgmentFactory.build(
-            uri=DocumentURIString("hvtest/4321/123"),
-            html="<h1>Test Judgment</h1>",
-            body=DocumentBodyFactory.build(name="Test v Tested"),
-        )
-        judgment.body.judges = ["Lord Justice Test"]
-        mock_judgment.return_value = judgment
-
-        self.client.force_login(make_editor())
-
-        response = self.client.get(
-            reverse("full-text-html", kwargs={"document_uri": judgment.uri}),
-        )
-
-        assert response.status_code == 200
-        assert b"aside__metadata-compact-form" not in response.content
-        assert b"Judge/s" not in response.content
-
-    def test_document_metadata_aside_judges_editable_for_editors(self):
+    def test_document_metadata_judges_editable_for_editors(self):
         template = environment(loader=PackageLoader("ds_caselaw_editor_ui", "templates")).from_string(
             '{% from "components/document_metadata.jinja" import document_metadata with context %}'
             "{{ document_metadata(document=document) }}",
@@ -346,7 +270,6 @@ class TestMetadataPanel(TestCase):
             metadata_judges_section=metadata_judges_section,
             request=FakeRequest(),
             csrf_input="",
-            metadata_aside_judges_enabled=True,
         )
         root = lxml.html.fromstring(rendered)
 
@@ -397,7 +320,6 @@ class TestMetadataPanel(TestCase):
             user=make_editor(),
             metadata_judges_section=metadata_judges_section,
             csrf_input="",
-            metadata_aside_judges_enabled=True,
         )
         root = lxml.html.fromstring(rendered)
         judges_dd = root.xpath('//dt[normalize-space(.)="Judges"]/following-sibling::dd')[0]
@@ -411,7 +333,7 @@ class TestMetadataPanel(TestCase):
         assert new_judge_control.get("name") is None
         assert "Add another judge" in judges_dd.text_content()
 
-    def test_document_metadata_aside_judges_read_only_for_non_editors(self):
+    def test_document_metadata_judges_read_only_for_non_editors(self):
         template = environment(loader=PackageLoader("ds_caselaw_editor_ui", "templates")).from_string(
             '{% from "components/document_metadata.jinja" import document_metadata with context %}'
             "{{ document_metadata(document=document) }}",
@@ -428,7 +350,6 @@ class TestMetadataPanel(TestCase):
             user=User.objects.get_or_create(username="not-an-editor")[0],
             metadata_judges_section=metadata_judges_section,
             csrf_input="",
-            metadata_aside_judges_enabled=True,
         )
 
         assert 'name="new_claim__judges"' not in rendered
@@ -473,7 +394,7 @@ class TestMetadataPanel(TestCase):
             source_email="",
         )
 
-        rendered = template.render(document=document, metadata_aside_judges_enabled=True)
+        rendered = template.render(document=document)
         root = lxml.html.fromstring(rendered)
 
         ncn_dd = root.xpath('//dt[text()="NCN"]/following-sibling::dd')[0]
