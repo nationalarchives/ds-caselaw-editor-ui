@@ -9,7 +9,7 @@ from PIL import Image
 from skimage.metrics import structural_similarity as ssim
 
 VIEWPORTS = {
-    "desktop": {"width": 1280, "height": 720},
+    "desktop": {"width": 1920, "height": 1080},
     "mobile": {"width": 375, "height": 667},
 }
 
