@@ -105,7 +105,8 @@
       </div>
     {% endif %}
     {% if can_merge %}
-      <form action="{{ url('merge') }}"
+      <form id="merge-form"
+            action="{{ url('merge') }}"
             method="post"
             aria-label="Confirm merge"
             class="merge-journey__form">
@@ -116,20 +117,18 @@
           field_id="merge-note",
           field_name="note",
           rows=4) }}
-        {% call form_actions(classes="merge-journey__actions") %}
-          {{ button(content="Merge", disabled=not user|can_edit) }}
-          {{ button(href=url('merge-document', document.uri), variant="secondary", content="Back") }}
-          {{ open_existing_record_link(target) }}
-        {% endcall %}
       </form>
-    {% else %}
-      {% call form_actions(classes="merge-journey__actions") %}
-        {{ button(content="Merge", disabled=True, disabled_reason="These documents cannot be merged") }}
-        {{ button(href=url('merge-document', document.uri), variant="secondary", content="Back") }}
-        {{ open_existing_record_link(target) }}
-      {% endcall %}
     {% endif %}
   </div>
+  {% call form_actions(classes="merge-journey__actions") %}
+    {% if can_merge %}
+      {{ button(content="Merge", disabled=not user|can_edit, attrs={"form": "merge-form"}) }}
+    {% else %}
+      {{ button(content="Merge", disabled=True, disabled_reason="These documents cannot be merged") }}
+    {% endif %}
+    {{ button(href=url('merge-document', document.uri), variant="secondary", content="Back") }}
+    {{ open_existing_record_link(target) }}
+  {% endcall %}
 {% endblock content %}
 {% block aside %}
 {% endblock aside %}
