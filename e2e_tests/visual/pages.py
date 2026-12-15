@@ -39,6 +39,11 @@ VISUAL_PAGES = {
         VisualPage("search_results_page", "/results?search_filter=default&query=Imperial"),
         VisualPage("judgment_merge_page", "/eat/2023/1/merge", baseline_status=404),
         VisualPage("judgment_merge_review_page", "/eat/2023/1/merge/review?target=eat/2023/124", baseline_status=404),
+        VisualPage(
+            "judgment_merge_review_valid_page",
+            "/eat/2023/123/merge/review?target=eat/2023/124",
+            baseline_status=404,
+        ),
         VisualPage("judgment_merge_success_page", "/eat/2023/1/merge/success?target=eat/2023/124", baseline_status=404),
     )
 }

@@ -609,7 +609,9 @@ class TestDocumentMergeViews(TestCase):
         assert content.count("<table>") == 1
         assert "icon__circle-check" in content
         assert "merge-comparison-table__row--changed" in content
-        assert "You cannot merge a document with itself" in content
+        self.assertContains(response, "<li>You cannot merge a document with itself</li>", html=True)
+        assert 'aria-disabled="true"' in content
+        assert 'title="These documents cannot be merged"' in content
         assert 'name="note"' not in content
 
         merge_checks.check_can_merge_into.return_value = SuccessFailureMessageTuple(True, [])

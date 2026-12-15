@@ -21,7 +21,13 @@ WAFFLE_FLAGS = (
     WaffleFlag(DOCUMENT_METADATA_FLAG, ("judgment_page",)),
     WaffleFlag(
         DOCUMENT_MERGE_FLAG,
-        ("judgment_page", "judgment_merge_page", "judgment_merge_review_page", "judgment_merge_success_page"),
+        (
+            "judgment_page",
+            "judgment_merge_page",
+            "judgment_merge_review_page",
+            "judgment_merge_review_valid_page",
+            "judgment_merge_success_page",
+        ),
     ),
     WaffleFlag(METADATA_ASIDE_JUDGES_FLAG, ("judgment_page",)),
     WaffleFlag(
