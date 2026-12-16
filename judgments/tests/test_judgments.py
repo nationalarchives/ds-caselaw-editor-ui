@@ -38,7 +38,12 @@ class TestJudgmentView(TestCase):
         decoded_response = response.content.decode("utf-8")
         assert "Test v Tested" in decoded_response
         assert "This is a document" in decoded_response
-        assert "31 Oct 1999" in decoded_response
+        assert 'name="judgment_date-day"' in decoded_response
+        assert 'value="31"' in decoded_response
+        assert 'name="judgment_date-month"' in decoded_response
+        assert 'value="10"' in decoded_response
+        assert 'name="judgment_date-year"' in decoded_response
+        assert 'value="1999"' in decoded_response
         assert response.status_code == 200
 
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")

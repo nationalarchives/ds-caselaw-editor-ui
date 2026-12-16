@@ -7,6 +7,15 @@
 {% from "components/toolbar.jinja" import toolbar, toolbar_section %}
 {% from "components/document_metadata.jinja" import document_metadata with context %}
 {% from "components/tabs.jinja" import tabs, tab %}
+{% block main_container_classes %}main-container main-container--metadata-panel{% endblock main_container_classes %}
+{% block aside_resizer %}
+  <div class="main-container__aside-resizer"
+       data-aside-resizer
+       role="separator"
+       aria-label="Resize metadata panel"
+       aria-orientation="vertical"
+       tabindex="0"></div>
+{% endblock aside_resizer %}
 {% block aside %}
   {{ document_metadata(document=document) }}
 {% endblock aside %}
@@ -41,7 +50,7 @@
       {% endcall %}
     {% endcall %}
     {% set is_document_review_view = view in ["judgment_html", "judgment_pdf"] %}
-    {% if metadata_aside_judges_enabled|default(false) and is_document_review_view and document.pdf_url and document_html %}
+    {% if is_document_review_view and document.pdf_url and document_html %}
       {% call tabs(variant="toolbar") %}
         {{ tab(id="html", name="html", index=0, selected=(True if view == "judgment_html"), url=url("full-text-html", document.uri) , label="HTML view") }}
         {{ tab(id="pdf", name="pdf", index=1, selected=(True if view == "judgment_pdf"), url=url("full-text-pdf", document.uri) , label="PDF view") }}

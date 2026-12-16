@@ -271,14 +271,14 @@
   }
 }
 
-.main-container--metadata-panel-editing {
+.main-container--metadata-panel {
   .aside__content dl > div dd {
     display: block;
   }
 }
 
 @media (min-width: $grid-breakpoint-medium) {
-  .main-container--metadata-panel-editing {
+  .main-container--metadata-panel {
     .aside__container {
       position: static;
 

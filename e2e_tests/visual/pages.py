@@ -17,7 +17,7 @@ VISUAL_PAGES = {
         VisualPage(
             "judgment_page",
             "/eat/2023/1",
-            clip={"x": 0, "y": 0, "width": 1280, "height": 650},
+            clip={"x": 0, "y": 0, "width": 1920, "height": 1080},
         ),
         VisualPage("judgment_associated_documents_page", "/eat/2023/1/associated-documents"),
         VisualPage("judgment_identifiers_page", "/eat/2023/1/identifiers"),

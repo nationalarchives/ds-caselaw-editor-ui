@@ -60,7 +60,6 @@ class MergeDocumentSearchView(DocumentView, PaginatedView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["view"] = "merge_document"
-        context["metadata_aside_judges_enabled"] = False
 
         try:
             filters = get_document_list_filters(
@@ -111,7 +110,6 @@ class MergeDocumentReviewView(DocumentView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["view"] = "merge_document"
-        context["metadata_aside_judges_enabled"] = False
         context["target"] = self.target
         context["target_title"] = self.target.metadata.title.value or "Untitled document"
         comparison_sections = build_merge_comparison(self.target, self.document)
@@ -141,7 +139,6 @@ class MergeDocumentSuccessView(DocumentView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["view"] = "merge_document"
-        context["metadata_aside_judges_enabled"] = False
         return context
 
 

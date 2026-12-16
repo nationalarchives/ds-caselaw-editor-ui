@@ -7,9 +7,7 @@ from django.contrib import messages
 from django.http import Http404, HttpRequest, HttpResponseRedirect
 from django.urls import reverse
 from django.views.generic import View
-from waffle import flag_is_active
 
-from judgments.feature_flags import METADATA_ASIDE_JUDGES_FLAG
 from judgments.utils import api_client
 from judgments.utils.aws import invalidate_caches
 from judgments.utils.govuk_date import JUDGMENT_DATE_FIELD_MESSAGES, GovukDateParseError, parse_govuk_date_from_post
@@ -74,9 +72,6 @@ class EditJudgmentView(EditorRequiredMixin, View):
 
     @classmethod
     def _save_judges_from_document_form(cls, request: HttpRequest, judgment: Document) -> None:
-        if not flag_is_active(request, METADATA_ASIDE_JUDGES_FLAG):
-            return
-
         post_data = request.POST
         changed = False
         judges_metadata = judgment.metadata.judges
