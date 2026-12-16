@@ -17,9 +17,7 @@ from django.test import TestCase
 from django.urls import reverse
 from factories import make_editor
 from lxml import etree
-from waffle.testutils import override_flag
 
-from judgments.feature_flags import DOCUMENT_MERGE_FLAG
 from judgments.utils.merge_helpers import (
     MergeComparisonRow,
     MergeComparisonSection,
@@ -369,20 +367,6 @@ class TestDocumentMergeViews(TestCase):
         self.reader = make_editor("merge-reader")
         self.reader.groups.clear()
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=False)
-    def test_merge_is_not_available_when_the_flag_is_off(self):
-        self.client.force_login(self.editor)
-
-        search_url = reverse("merge-document", kwargs={"document_uri": "source/1"})
-        review_url = reverse("merge-document-review", kwargs={"document_uri": "source/1"})
-        success_url = reverse("merge-document-success", kwargs={"document_uri": "target/1"})
-
-        assert self.client.get(search_url).status_code == 404
-        assert self.client.get(f"{review_url}?target=target/1").status_code == 404
-        assert self.client.get(success_url).status_code == 404
-        assert self.client.post("/merge", {"source_uri": "source/1", "target_uri": "target/1"}).status_code == 404
-
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.utils.view_helpers.api_client.document_exists")
     @patch("judgments.utils.view_helpers.api_client.get_document_type_from_uri")
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
@@ -403,7 +387,6 @@ class TestDocumentMergeViews(TestCase):
         assert f'href="{reverse("full-text-html", kwargs={"document_uri": target.uri})}"' in content
         assert "judgment-metadata-panel" not in content
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.utils.view_helpers.api_client.document_exists")
     @patch("judgments.utils.view_helpers.api_client.get_document_type_from_uri")
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
@@ -417,7 +400,6 @@ class TestDocumentMergeViews(TestCase):
 
         assert response.status_code == 404
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.utils.view_helpers.api_client.document_exists")
     @patch("judgments.utils.view_helpers.api_client.get_document_type_from_uri")
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
@@ -434,7 +416,6 @@ class TestDocumentMergeViews(TestCase):
 
         assert response.status_code == 400
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.utils.merge_helpers.get_search_results_from_filters")
     @patch("judgments.utils.view_helpers.api_client.document_exists")
     @patch("judgments.utils.view_helpers.api_client.get_document_type_from_uri")
@@ -498,7 +479,6 @@ class TestDocumentMergeViews(TestCase):
         assert "search-component--plain" in content
         assert "/source/1/merge/review?target=other%2F1" in content
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.utils.merge_helpers.get_search_results_from_filters")
     @patch("judgments.utils.view_helpers.api_client.document_exists")
     @patch("judgments.utils.view_helpers.api_client.get_document_type_from_uri")
@@ -550,7 +530,6 @@ class TestDocumentMergeViews(TestCase):
         assert "No other documents matched" not in content
         assert "Next" in content or "page=2" in content
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.views.document_merge.build_merge_comparison")
     @patch("judgments.views.document_merge.get_document_by_uri_or_404")
     @patch("judgments.utils.view_helpers.api_client.document_exists")
@@ -637,7 +616,6 @@ class TestDocumentMergeViews(TestCase):
         assert 'name="note"' in reader_response.content.decode("utf-8")
         assert 'aria-disabled="true"' in reader_response.content.decode("utf-8")
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.views.document_merge.invalidate_caches")
     @patch("judgments.views.document_merge.get_document_by_uri_or_404")
     def test_editor_merge_uses_the_note_and_returns_to_success_page(self, mock_get_document, mock_invalidate_caches):
@@ -661,7 +639,6 @@ class TestDocumentMergeViews(TestCase):
         assert mock_invalidate_caches.call_args_list == [call(source.uri), call(target.uri)]
         assert list(get_messages(response.wsgi_request)) == []
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.views.document_merge.invalidate_caches")
     @patch("judgments.views.document_merge.get_document_by_uri_or_404")
     def test_merge_succeeds_when_cache_invalidation_fails(self, mock_get_document, mock_invalidate_caches):
@@ -681,7 +658,6 @@ class TestDocumentMergeViews(TestCase):
         message_texts = [message.message for message in get_messages(response.wsgi_request)]
         assert any("cache" in message.lower() for message in message_texts)
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.views.document_merge.invalidate_caches")
     @patch("judgments.views.document_merge.get_document_by_uri_or_404")
     def test_merge_failure_returns_to_review_without_invalidating_caches(
@@ -701,7 +677,6 @@ class TestDocumentMergeViews(TestCase):
         assert response["Location"] == "/source/1/merge/review?target=target%2F1"
         mock_invalidate_caches.assert_not_called()
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.views.document_merge.invalidate_caches")
     @patch("judgments.views.document_merge.get_document_by_uri_or_404")
     def test_invalid_content_hash_returns_to_review(self, mock_get_document, mock_invalidate_caches):
@@ -720,7 +695,6 @@ class TestDocumentMergeViews(TestCase):
             "There was an error merging the documents: Hash mismatch",
         ]
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
     @patch("judgments.views.document_merge.invalidate_caches")
     @patch("judgments.views.document_merge.get_document_by_uri_or_404")
     def test_locked_document_returns_to_review(self, mock_get_document, mock_invalidate_caches):
