@@ -1,4 +1,5 @@
 import copy
+import logging
 import re
 from dataclasses import dataclass, replace
 from datetime import date, datetime
@@ -7,6 +8,7 @@ from html import escape
 from urllib.parse import urlencode
 
 from caselawclient.client_helpers.search_helpers import search_and_parse_response
+from caselawclient.content_hash import get_hash_from_document
 from caselawclient.models.documents.metadata.base import MultipleMetadata
 from caselawclient.models.documents.metadata.fields.unpacker import unpack_all_metadata_fields_from_etree
 from caselawclient.models.documents.metadata.types.judges import judge_names_from_field_values
@@ -46,6 +48,9 @@ INGEST_PROPERTIES = (
 )
 
 
+logger = logging.getLogger(__name__)
+
+
 @dataclass(frozen=True)
 class MergeComparisonRow:
     label: str
@@ -66,6 +71,8 @@ class MergeBodyDiff:
     available: bool
     has_changes: bool
     diff_html: str = ""
+    # The documents' content hashes differ, but the comparison found no changes to show.
+    text_changed_without_diff: bool = False
 
 
 def format_metadata_value(value) -> str:
@@ -715,6 +722,39 @@ def _render_contextual_diff(blocks: list[tuple[str, bool]]) -> str:
     )
 
 
+def _content_hash(document) -> str | None:
+    """Hash of the document's text outside its metadata, ignoring whitespace; None if it cannot be computed."""
+    body = getattr(document, "body", None)
+    xml = getattr(body, "content_as_xml", None)
+    if not isinstance(xml, str) or not xml.strip():
+        return None
+    try:
+        return get_hash_from_document(xml.encode("utf-8"))
+    except Exception:
+        logger.warning(
+            "Could not compute the content hash of %s",
+            getattr(document, "uri", "a document"),
+            exc_info=True,
+        )
+        return None
+
+
+def _no_diff_result(target, source) -> MergeBodyDiff:
+    # Any change to a document's text changes its content hash. If the hashes differ but the comparison found
+    # nothing, the comparison has missed something, so editors must check the documents themselves.
+    target_hash = _content_hash(target)
+    source_hash = _content_hash(source)
+    if target_hash is None or source_hash is None or target_hash == source_hash:
+        return MergeBodyDiff(available=True, has_changes=False)
+
+    logger.warning(
+        "Merge review found no text changes between %s and %s, but their content hashes differ",
+        getattr(target, "uri", "the target"),
+        getattr(source, "uri", "the source"),
+    )
+    return MergeBodyDiff(available=True, has_changes=False, text_changed_without_diff=True)
+
+
 def build_body_diff(target, source, *, source_html: str | None = None) -> MergeBodyDiff:
     if getattr(target, "failed_to_parse", False) or getattr(source, "failed_to_parse", False):
         return MergeBodyDiff(available=False, has_changes=False)
@@ -725,13 +765,13 @@ def build_body_diff(target, source, *, source_html: str | None = None) -> MergeB
         return MergeBodyDiff(available=False, has_changes=False)
 
     if target_html.strip() == incoming_html.strip():
-        return MergeBodyDiff(available=True, has_changes=False)
+        return _no_diff_result(target, source)
 
     old_blocks = _extract_diff_blocks(target_html)
     new_blocks = _extract_diff_blocks(incoming_html)
     diffed_blocks = _align_and_diff_blocks(old_blocks, new_blocks)
     if not any(changed for _html, changed in diffed_blocks):
-        return MergeBodyDiff(available=True, has_changes=False)
+        return _no_diff_result(target, source)
 
     return MergeBodyDiff(
         available=True,

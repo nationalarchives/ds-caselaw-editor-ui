@@ -287,8 +287,20 @@ def judgment_sections_html(paragraphs: list[str] | list[tuple[int, str]]) -> str
 class TestMergeBodyDiff(SimpleTestCase):
     _MERGE_BODY_DIFF_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "merge_body_diff"
 
-    def _doc(self, html: str | None, *, failed_to_parse: bool = False):
-        return SimpleNamespace(failed_to_parse=failed_to_parse, content_as_html=Mock(return_value=html))
+    def _doc(self, html: str | None, *, failed_to_parse: bool = False, xml: str | None = None):
+        return SimpleNamespace(
+            uri=DocumentURIString("test/1"),
+            failed_to_parse=failed_to_parse,
+            content_as_html=Mock(return_value=html),
+            body=SimpleNamespace(content_as_xml=xml),
+        )
+
+    @staticmethod
+    def _akn(text: str, *, meta: str = "") -> str:
+        return (
+            '<akomaNtoso xmlns="http://docs.oasis-open.org/legaldocml/ns/akn/3.0">'
+            f"<judgment><meta>{meta}</meta><judgmentBody><p>{text}</p></judgmentBody></judgment></akomaNtoso>"
+        )
 
     def _fixture_pair(self, name: str) -> tuple[str, str]:
         fixture_dir = self._MERGE_BODY_DIFF_FIXTURES
@@ -834,6 +846,53 @@ class TestMergeBodyDiff(SimpleTestCase):
         assert diff_html.count("merge-body-diff__block--context-before") == 1
         assert diff_html.count("merge-body-diff__block--context-after") == 1
 
+    def test_warns_when_content_hash_changes_but_html_is_identical(self):
+        html = judgment_sections_html(["Same rendered text."])
+        target = self._doc(html, xml=self._akn("Text the HTML does not show."))
+        source = self._doc(html, xml=self._akn("Changed text the HTML does not show."))
+
+        with self.assertLogs("judgments.utils.merge_helpers", level="WARNING"):
+            result = build_body_diff(target, source)
+
+        assert result == MergeBodyDiff(available=True, has_changes=False, text_changed_without_diff=True)
+
+    def test_warns_when_content_hash_changes_but_no_block_differs(self):
+        target = self._doc(judgment_sections_html(["Same   text."]), xml=self._akn("Old"))
+        source = self._doc(judgment_sections_html(["Same text."]), xml=self._akn("New"))
+
+        result = build_body_diff(target, source)
+
+        assert result.text_changed_without_diff is True
+        assert result.has_changes is False
+
+    def test_no_warning_when_content_hash_is_unchanged(self):
+        html = judgment_sections_html(["Same text."])
+        # Metadata and whitespace are not part of the content hash.
+        target = self._doc(html, xml=self._akn("Same text.", meta="<proprietary>old</proprietary>"))
+        source = self._doc(html, xml=self._akn("Same  text.", meta="<proprietary>new</proprietary>"))
+
+        assert build_body_diff(target, source) == MergeBodyDiff(available=True, has_changes=False)
+
+    def test_no_warning_when_the_diff_shows_the_change(self):
+        target = self._doc(judgment_sections_html(["Old text."]), xml=self._akn("Old text."))
+        source = self._doc(judgment_sections_html(["New text."]), xml=self._akn("New text."))
+
+        result = build_body_diff(target, source)
+
+        assert result.has_changes is True
+        assert result.text_changed_without_diff is False
+
+    def test_no_warning_when_a_content_hash_cannot_be_computed(self):
+        html = judgment_sections_html(["Same text."])
+
+        assert build_body_diff(self._doc(html), self._doc(html, xml=self._akn("Other"))) == MergeBodyDiff(
+            available=True,
+            has_changes=False,
+        )
+        assert build_body_diff(self._doc(html, xml="<not-xml"), self._doc(html, xml=self._akn("Other"))) == (
+            MergeBodyDiff(available=True, has_changes=False)
+        )
+
 
 class TestSourceIsInSearchResults(TestCase):
     @patch("judgments.utils.merge_helpers.search_and_parse_response")
@@ -1244,6 +1303,47 @@ class TestDocumentMergeViews(TestCase):
         assert response.status_code == 200
         self.assertContains(response, "<ins>Current</ins>", html=True)
         assert "Historical" not in content
+
+    @patch("judgments.views.document_merge.build_merge_comparison")
+    @patch("judgments.views.document_merge.get_document_by_uri_or_404")
+    @patch("judgments.utils.view_helpers.api_client.document_exists")
+    @patch("judgments.utils.view_helpers.api_client.get_document_type_from_uri")
+    @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
+    def test_review_warns_when_text_changed_but_comparison_is_empty(
+        self,
+        mock_source_document,
+        document_type,
+        document_exists,
+        mock_target_document,
+        mock_comparison,
+    ):
+        document_type.return_value = Judgment
+        document_exists.return_value = None
+        source = _judgment("source/1", "Source")
+        target = _judgment("target/1", "Target")
+        merge_checks = Mock()
+        merge_checks.check_can_merge_into.return_value = SuccessFailureMessageTuple(True, [])
+        merge_property = patch.object(Judgment, "merge", merge_checks)
+        merge_property.start()
+        self.addCleanup(merge_property.stop)
+        mock_source_document.return_value = source
+        mock_target_document.return_value = target
+        mock_comparison.return_value = []
+        unexplained_change = MergeBodyDiff(available=True, has_changes=False, text_changed_without_diff=True)
+
+        self.client.force_login(self.editor)
+        with patch("judgments.views.document_merge.build_body_diff", return_value=unexplained_change):
+            response = self.client.get(
+                reverse("merge-document-review", kwargs={"document_uri": source.uri}),
+                {"target": target.uri},
+            )
+
+        content = response.content.decode("utf-8")
+        assert response.status_code == 200
+        assert "The document text has changed, but this comparison could not show where." in content
+        assert "notification--warning" in content
+        assert "No changes to the document text." not in content
+        assert "Open the existing record" in content
 
     @patch("judgments.views.document_merge.invalidate_caches")
     @patch("judgments.views.document_merge.get_document_by_uri_or_404")

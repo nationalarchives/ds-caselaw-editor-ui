@@ -107,6 +107,13 @@
     <div class="merge-body-diff">
       {% if not body_diff.available %}
         <p class="merge-body-diff__status">Document text comparison is not available because one or both documents do not have an HTML version.</p>
+      {% elif body_diff.text_changed_without_diff %}
+        {% call notification(variant="warning") %}
+          <p>
+            The document text has changed, but this comparison could not show where. Check the incoming document against the existing record yourself before merging.
+          </p>
+          <p>{{ open_existing_record_link(target) }}</p>
+        {% endcall %}
       {% elif not body_diff.has_changes %}
         <p class="merge-body-diff__status">No changes to the document text.</p>
       {% else %}
