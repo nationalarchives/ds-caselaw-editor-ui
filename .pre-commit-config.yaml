@@ -37,6 +37,7 @@ repos:
         entry: djlint --profile=django --reformat
         types_or: [html]
         language: python
+        exclude: ^judgments/tests/fixtures/merge_body_diff/leading_angle_bracket_email_.*\.html$
 
   - repo: https://github.com/Riverside-Healthcare/djLint
     rev: v1.54.8
@@ -46,6 +47,7 @@ repos:
         entry: djlint --profile=django
         types_or: [html]
         language: python
+        exclude: ^judgments/tests/fixtures/merge_body_diff/leading_angle_bracket_email_.*\.html$
 
   - repo: https://github.com/thibaudcolas/pre-commit-stylelint
     rev: v18.2.0
