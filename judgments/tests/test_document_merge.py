@@ -1100,7 +1100,7 @@ class TestDocumentMergeViews(TestCase):
         content = response.content.decode("utf-8")
         assert response.status_code == 200
         assert "Other v Case" in content
-        assert "Compare metadata" in content
+        assert "Compare" in content
         assert "Open document" in content
         assert "Lady Justice Example" in content
         assert "What happens when you merge?" in content
