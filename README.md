@@ -90,8 +90,8 @@ $ fab build
 
 ### 5. Start Docker containers
 
-If you have previously run the ds-caselaw-public-ui app you may need to stop its containers (except Marklogic) before
-you can run these.
+If you have previously run the ds-caselaw-public-ui app or the MarkLogic container from ds-caselaw-marklogic, you may
+need to stop them before you can run these.
 
 ```console
 $ fab start
@@ -152,6 +152,9 @@ When starting up, if you encounter an error message like this:
 It's because the public UI project is still running, you'll need to reopen that project and run the command `fab stop`.
 Now go back to the Editor UI project and use the same command `fab stop`.
 Now you can restart the project up again with `fab run`.
+
+If the error is for `marklogic`, the MarkLogic container from ds-caselaw-marklogic is still running. Stop it by running
+`docker compose stop` in that project.
 
 ### Localstack
 
