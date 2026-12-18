@@ -1,3 +1,14 @@
+@keyframes merge-actions-shadow-fade {
+  0%,
+  89% {
+    box-shadow: 0 -4px 12px rgb(0 0 0 / 16%);
+  }
+
+  100% {
+    box-shadow: none;
+  }
+}
+
 .merge-journey {
   max-width: 1120px;
   margin-right: auto;
@@ -19,7 +30,19 @@
   }
 
   &__actions {
-    margin: $space-6 0;
+    border-top: 1px solid colour-var("font-base");
+    box-shadow: 0 -4px 12px rgb(0 0 0 / 16%);
+
+    @supports (animation-timeline: scroll()) {
+      animation: merge-actions-shadow-fade linear both;
+      animation-timeline: scroll(block root);
+    }
+
+    .form-actions__container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 $gutter-unit;
+    }
   }
 
   &__form {
@@ -164,6 +187,109 @@
       width: auto;
       text-align: left;
     }
+  }
+}
+
+.merge-body-diff {
+  margin-bottom: $space-8;
+
+  &__status {
+    margin: 0;
+  }
+
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-4;
+    margin: 0 0 $space-3;
+  }
+
+  &__content {
+    padding: 0;
+
+    @media (max-width: $grid-breakpoint-medium - 1px) {
+      .judgment {
+        overflow: auto visible;
+      }
+    }
+
+    @media (min-width: $grid-breakpoint-medium) {
+      .judgment {
+        overflow: visible;
+      }
+    }
+  }
+
+  &__block--changed {
+    color: colour-var("font-base");
+  }
+
+  &__block--context {
+    color: #505a5f;
+  }
+
+  &__block--context-before {
+    border-top: 1px solid transparent;
+    border-image: linear-gradient(
+        to bottom,
+        colour-var("accent-border"),
+        transparent
+      )
+      1;
+  }
+
+  &__block--context-after {
+    border-bottom: 1px solid transparent;
+    border-image: linear-gradient(
+        to bottom,
+        transparent,
+        colour-var("accent-border")
+      )
+      1;
+  }
+
+  &__ellipsis {
+    padding: $space-2 0;
+
+    font-size: 1.5rem;
+    line-height: 1;
+    color: #6f777b;
+    text-align: center;
+    letter-spacing: 0.25em;
+  }
+
+  &__marker {
+    display: flex;
+    gap: $space-3;
+    align-items: center;
+
+    margin: $space-4 0;
+
+    font-size: $typography-xs-text-size;
+    color: #505a5f;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+
+    &::before,
+    &::after {
+      content: "";
+      flex: 1;
+      border-top: 1px dashed colour-var("input-border");
+    }
+  }
+
+  ins {
+    padding: 0 0.125rem;
+    color: colour-var("font-base");
+    text-decoration: underline;
+    background-color: brand-colour("pastel-green");
+  }
+
+  del {
+    padding: 0 0.125rem;
+    color: colour-var("font-base");
+    text-decoration: line-through;
+    background-color: brand-colour("pastel-pink");
   }
 }
 

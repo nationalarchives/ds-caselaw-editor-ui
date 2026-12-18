@@ -14,6 +14,7 @@ from judgments.utils.document_list import (
     get_saved_view_preset,
 )
 from judgments.utils.merge_helpers import (
+    build_body_diff,
     build_merge_comparison,
     merge_annotation_message,
     merge_review_url,
@@ -109,6 +110,7 @@ class MergeDocumentReviewView(DocumentView):
             (section for section in comparison_sections if section.title == "Submitter and TDR"),
             None,
         )
+        context["body_diff"] = build_body_diff(self.target, self.document)
 
         validation = self.document.merge.check_can_merge_into(self.target)
         context["can_merge"] = bool(validation.success)
