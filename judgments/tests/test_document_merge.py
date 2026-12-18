@@ -1,10 +1,10 @@
 import datetime as dt
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, call, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 from botocore.exceptions import ClientError
-from caselawclient.errors import InvalidContentHashError, MarklogicCheckoutConflictError
+from caselawclient.errors import InvalidContentHashError, MarklogicAPIError, MarklogicCheckoutConflictError
 from caselawclient.factories import DocumentBodyFactory, JudgmentFactory
 from caselawclient.models.documents import DocumentURIString
 from caselawclient.models.documents.exceptions import (
@@ -31,7 +31,6 @@ from judgments.utils.merge_helpers import (
     format_metadata_value,
     is_source_in_search_results,
     merge_annotation_message,
-    merge_button_label,
     merge_eligibility_messages,
     merge_target_search_results,
     search_result_judge_names,
@@ -213,11 +212,6 @@ class TestMergeComparison(TestCase):
     def test_blank_note_uses_the_source_uri(self):
         assert merge_annotation_message("  ", "source/1") == "Merged from source/1"
         assert merge_annotation_message("Keep the citation", "source/1") == "Merged from source/1: Keep the citation"
-
-    def test_merge_button_label_reflects_target_state(self):
-        assert merge_button_label(SimpleNamespace(is_published=True, is_held=False)) == "Merge and publish new version"
-        assert merge_button_label(SimpleNamespace(is_published=False, is_held=True)) == "Merge and keep on hold"
-        assert merge_button_label(SimpleNamespace(is_published=False, is_held=False)) == "Merge and keep unpublished"
 
     def test_merge_eligibility_includes_publish_checks_only_for_published_targets(self):
         source = SimpleNamespace(
@@ -960,6 +954,13 @@ class TestSourceIsInSearchResults(TestCase):
         mock_source_in_results.assert_called_once()
 
 
+def _merged_target(*, is_published):
+    merged_target = MagicMock(uri="target/1", is_published=is_published)
+    merged_target.editing_session.return_value.__enter__.return_value = merged_target
+    merged_target.editing_session.return_value.__exit__.return_value = False
+    return merged_target
+
+
 def _judgment(uri, name, **kwargs):
     return JudgmentFactory.build(
         uri=DocumentURIString(uri),
@@ -1368,6 +1369,7 @@ class TestDocumentMergeViews(TestCase):
     def test_editor_merge_uses_the_note_and_returns_to_success_page(self, mock_get_document, mock_invalidate_caches):
         source = Mock(uri="source/1")
         target = Mock(uri="target/1", is_published=False)
+        source.merge_into.return_value = Mock(uri="target/1", is_published=False)
         mock_get_document.side_effect = lambda uri: source if uri == source.uri else target
 
         self.client.force_login(self.editor)
@@ -1391,6 +1393,7 @@ class TestDocumentMergeViews(TestCase):
     def test_merge_succeeds_when_cache_invalidation_fails(self, mock_get_document, mock_invalidate_caches):
         source = Mock(uri="source/1")
         target = Mock(uri="target/1", is_published=False)
+        source.merge_into.return_value = Mock(uri="target/1", is_published=False)
         mock_invalidate_caches.side_effect = ClientError(
             {"Error": {"Code": "ServiceUnavailable", "Message": "CloudFront unavailable"}},
             "CreateInvalidation",
@@ -1464,7 +1467,7 @@ class TestDocumentMergeViews(TestCase):
     @patch("judgments.utils.view_helpers.api_client.document_exists", new=Mock(return_value=None))
     @patch("judgments.utils.view_helpers.api_client.get_document_type_from_uri", new=Mock(return_value=Judgment))
     @patch("judgments.utils.view_helpers.get_document_by_uri_or_404")
-    def test_review_shows_consequence_on_button_and_blocks_unpublishable_source_for_published_target(
+    def test_review_blocks_unpublishable_source_for_published_target(
         self,
         mock_source_document,
         mock_target_document,
@@ -1477,37 +1480,25 @@ class TestDocumentMergeViews(TestCase):
         merge_property.start()
         self.addCleanup(merge_property.stop)
         mock_source_document.return_value = source
-
-        self.client.force_login(self.editor)
-
-        held_target = _judgment("target/held", "Held v Document")
-        held_target.is_published = False
-        held_target.is_held = True
-        mock_target_document.return_value = held_target
-        held_response = self.client.get(
-            reverse("merge-document-review", kwargs={"document_uri": source.uri}),
-            {"target": held_target.uri},
-        )
-        assert "Merge and keep on hold" in held_response.content.decode("utf-8")
-
         published_target = _judgment("target/pub", "Published v Document")
         published_target.is_published = True
-        published_target.is_held = False
         mock_target_document.return_value = published_target
-        blocked_response = self.client.get(
+
+        self.client.force_login(self.editor)
+        blocked_content = self.client.get(
             reverse("merge-document-review", kwargs={"document_uri": source.uri}),
             {"target": published_target.uri},
-        )
-        blocked_content = blocked_response.content.decode("utf-8")
+        ).content.decode("utf-8")
         assert "This judgment has no name" in blocked_content
-        assert "Merge and publish new version" not in blocked_content
+        assert 'name="note"' not in blocked_content
 
         source.validation_failure_messages = []
-        allowed_response = self.client.get(
+        allowed_content = self.client.get(
             reverse("merge-document-review", kwargs={"document_uri": source.uri}),
             {"target": published_target.uri},
-        )
-        assert "Merge and publish new version" in allowed_response.content.decode("utf-8")
+        ).content.decode("utf-8")
+        assert "This judgment has no name" not in allowed_content
+        assert 'name="note"' in allowed_content
 
     @patch("judgments.views.document_merge.invalidate_caches")
     @patch("judgments.views.document_merge.get_document_by_uri_or_404")
@@ -1532,9 +1523,7 @@ class TestDocumentMergeViews(TestCase):
     def test_merge_into_published_target_republishes_merged_document(self, mock_get_document, mock_invalidate_caches):
         source = Mock(uri="source/1", validation_failure_messages=[])
         target = Mock(uri="target/1", is_published=True)
-        merged_target = Mock(uri="target/1")
-        merged_target.editing_session.return_value.__enter__ = Mock(return_value=merged_target)
-        merged_target.editing_session.return_value.__exit__ = Mock(return_value=False)
+        merged_target = _merged_target(is_published=True)
         source.merge_into.return_value = merged_target
         mock_get_document.side_effect = lambda uri: source if uri == source.uri else target
 
@@ -1552,9 +1541,7 @@ class TestDocumentMergeViews(TestCase):
     def test_merge_into_published_target_warns_if_republish_fails(self, mock_get_document, mock_invalidate_caches):
         source = Mock(uri="source/1", validation_failure_messages=[])
         target = Mock(uri="target/1", is_published=True)
-        merged_target = Mock(uri="target/1")
-        merged_target.editing_session.return_value.__enter__ = Mock(return_value=merged_target)
-        merged_target.editing_session.return_value.__exit__ = Mock(return_value=False)
+        merged_target = _merged_target(is_published=True)
         merged_target.publish.side_effect = CannotPublishUnpublishableDocument("missing name")
         source.merge_into.return_value = merged_target
         mock_get_document.side_effect = lambda uri: source if uri == source.uri else target
@@ -1566,3 +1553,81 @@ class TestDocumentMergeViews(TestCase):
         assert response["Location"] == reverse("merge-document-success", kwargs={"document_uri": target.uri})
         message_texts = [message.message for message in get_messages(response.wsgi_request)]
         assert any("republishing" in message.lower() for message in message_texts)
+
+    @patch("judgments.views.document_merge.invalidate_caches")
+    @patch("judgments.views.document_merge.get_document_by_uri_or_404")
+    def test_merge_republishes_when_target_was_published_after_review(self, mock_get_document, mock_invalidate_caches):
+        source = Mock(uri="source/1", validation_failure_messages=[])
+        target = Mock(uri="target/1", is_published=False)
+        merged_target = _merged_target(is_published=True)
+        source.merge_into.return_value = merged_target
+        mock_get_document.side_effect = lambda uri: source if uri == source.uri else target
+
+        self.client.force_login(self.editor)
+        self.client.post(reverse("merge"), {"source_uri": source.uri, "target_uri": target.uri})
+
+        merged_target.publish.assert_called_once()
+
+    @patch("judgments.views.document_merge.invalidate_caches")
+    @patch("judgments.views.document_merge.get_document_by_uri_or_404")
+    def test_merge_does_not_republish_when_target_was_unpublished_after_review(
+        self,
+        mock_get_document,
+        mock_invalidate_caches,
+    ):
+        source = Mock(uri="source/1", validation_failure_messages=[])
+        target = Mock(uri="target/1", is_published=True)
+        merged_target = _merged_target(is_published=False)
+        source.merge_into.return_value = merged_target
+        mock_get_document.side_effect = lambda uri: source if uri == source.uri else target
+
+        self.client.force_login(self.editor)
+        response = self.client.post(reverse("merge"), {"source_uri": source.uri, "target_uri": target.uri})
+
+        assert response["Location"] == reverse("merge-document-success", kwargs={"document_uri": target.uri})
+        merged_target.editing_session.assert_not_called()
+        merged_target.publish.assert_not_called()
+
+    @patch("judgments.views.document_merge.invalidate_caches")
+    @patch("judgments.views.document_merge.get_document_by_uri_or_404")
+    def test_merge_returns_to_review_when_eligibility_check_fails(self, mock_get_document, mock_invalidate_caches):
+        source = Mock(uri="source/1")
+        source.merge.check_can_merge_into.side_effect = MarklogicAPIError("MarkLogic unavailable")
+        target = Mock(uri="target/1", is_published=True)
+        mock_get_document.side_effect = lambda uri: source if uri == source.uri else target
+
+        self.client.force_login(self.editor)
+        response = self.client.post(reverse("merge"), {"source_uri": source.uri, "target_uri": target.uri})
+
+        assert response.status_code == 302
+        assert response["Location"] == "/source/1/merge/review?target=target%2F1"
+        source.merge_into.assert_not_called()
+        mock_invalidate_caches.assert_not_called()
+        assert [message.message for message in get_messages(response.wsgi_request)] == [
+            "There was an error merging the documents: MarkLogic unavailable",
+        ]
+
+    @patch("judgments.views.document_merge.invalidate_caches")
+    @patch("judgments.views.document_merge.get_document_by_uri_or_404")
+    def test_merge_warns_and_clears_caches_when_republish_hits_an_s3_error(
+        self,
+        mock_get_document,
+        mock_invalidate_caches,
+    ):
+        source = Mock(uri="source/1", validation_failure_messages=[])
+        target = Mock(uri="target/1", is_published=True)
+        merged_target = _merged_target(is_published=True)
+        merged_target.publish.side_effect = ClientError(
+            {"Error": {"Code": "ServiceUnavailable", "Message": "S3 unavailable"}},
+            "CopyObject",
+        )
+        source.merge_into.return_value = merged_target
+        mock_get_document.side_effect = lambda uri: source if uri == source.uri else target
+
+        self.client.force_login(self.editor)
+        response = self.client.post(reverse("merge"), {"source_uri": source.uri, "target_uri": target.uri})
+
+        assert response["Location"] == reverse("merge-document-success", kwargs={"document_uri": target.uri})
+        message_texts = [message.message for message in get_messages(response.wsgi_request)]
+        assert any("republishing" in message.lower() for message in message_texts)
+        assert mock_invalidate_caches.call_args_list == [call(source.uri), call(target.uri)]

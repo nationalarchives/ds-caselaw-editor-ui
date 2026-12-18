@@ -20,7 +20,6 @@ from judgments.utils.merge_helpers import (
     build_body_diff,
     build_merge_comparison,
     merge_annotation_message,
-    merge_button_label,
     merge_eligibility_messages,
     merge_review_url,
     merge_target_search_results,
@@ -120,7 +119,6 @@ class MergeDocumentReviewView(DocumentView):
         failure_messages = merge_eligibility_messages(self.document, self.target)
         context["can_merge"] = not failure_messages
         context["merge_failure_messages"] = failure_messages
-        context["merge_button_label"] = merge_button_label(self.target)
         return context
 
 
@@ -142,15 +140,14 @@ def merge(request):
     target = get_document_by_uri_or_404(target_uri)
     message = merge_annotation_message(request.POST.get("note") or "", source.uri)
     review_url = merge_review_url(source.uri, target.uri)
-    was_published = target.is_published
-
-    eligibility_messages = merge_eligibility_messages(source, target)
-    if eligibility_messages:
-        for message_text in eligibility_messages:
-            messages.error(request, message_text)
-        return HttpResponseRedirect(review_url)
 
     try:
+        eligibility_messages = merge_eligibility_messages(source, target)
+        if eligibility_messages:
+            for message_text in eligibility_messages:
+                messages.error(request, message_text)
+            return HttpResponseRedirect(review_url)
+
         # merge_into checks out both documents itself. Opening a session here would
         # merge the copy loaded before that checkout.
         merged_target = source.merge_into(DocumentURIString(target.uri), message)
@@ -165,11 +162,13 @@ def merge(request):
         messages.error(request, f"There was an error merging the documents: {exc}")
         return HttpResponseRedirect(review_url)
 
-    if was_published:
+    # merge_into loads the target under its own checkout, so this is its state when
+    # the merge happened, not when the review page was loaded.
+    if merged_target.is_published:
         try:
             with merged_target.editing_session():
                 merged_target.publish()
-        except (CannotPublishUnpublishableDocument, MarklogicAPIError) as exc:
+        except (CannotPublishUnpublishableDocument, MarklogicAPIError, ClientError, BotoCoreError) as exc:
             messages.warning(
                 request,
                 f"The merge completed but republishing the target document failed: {exc}",
