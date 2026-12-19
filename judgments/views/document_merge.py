@@ -17,6 +17,7 @@ from judgments.utils.merge_helpers import (
     build_body_diff,
     build_merge_comparison,
     merge_annotation_message,
+    merge_button_label,
     merge_review_url,
     merge_target_search_results,
     search_result_judge_names,
@@ -115,6 +116,7 @@ class MergeDocumentReviewView(DocumentView):
         validation = self.document.merge.check_can_merge_into(self.target)
         context["can_merge"] = bool(validation.success)
         context["merge_failure_messages"] = [] if validation.success else list(validation.messages)
+        context["merge_button_label"] = merge_button_label(self.target)
         return context
 
 

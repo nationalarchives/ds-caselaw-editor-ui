@@ -39,6 +39,14 @@ def merge_annotation_message(note: str, source_uri: str) -> str:
     return merged_from
 
 
+def merge_button_label(target) -> str:
+    if target.is_published:
+        return "Merge and publish changes"
+    if target.is_held:
+        return "Merge and keep on hold"
+    return "Merge and keep unpublished"
+
+
 INGEST_PROPERTIES = (
     ("Submitter organisation", "source-organisation", None),
     ("Submitter name", "source-name", "source_name"),

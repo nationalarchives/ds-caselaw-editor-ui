@@ -28,6 +28,7 @@ from judgments.utils.merge_helpers import (
     format_metadata_value,
     is_source_in_search_results,
     merge_annotation_message,
+    merge_button_label,
     merge_target_search_results,
     search_result_judge_names,
 )
@@ -208,6 +209,11 @@ class TestMergeComparison(TestCase):
     def test_blank_note_uses_the_source_uri(self):
         assert merge_annotation_message("  ", "source/1") == "Merged from source/1"
         assert merge_annotation_message("Keep the citation", "source/1") == "Merged from source/1: Keep the citation"
+
+    def test_merge_button_label_reflects_target_state(self):
+        assert merge_button_label(SimpleNamespace(is_published=True, is_held=False)) == "Merge and publish changes"
+        assert merge_button_label(SimpleNamespace(is_published=False, is_held=True)) == "Merge and keep on hold"
+        assert merge_button_label(SimpleNamespace(is_published=False, is_held=False)) == "Merge and keep unpublished"
 
     def test_identifier_addition_when_target_has_no_value(self):
         target = document_stub("target/1", [TitleMetadata("Target")], {})
@@ -1239,6 +1245,7 @@ class TestDocumentMergeViews(TestCase):
         allowed_content = allowed.content.decode("utf-8")
         assert 'name="note"' in allowed_content
         assert "aria-disabled" not in allowed_content
+        assert "Merge and keep unpublished" in allowed_content
         assert "Merge documents" not in allowed_content
         assert "Choose a different document" not in allowed_content
         assert allowed_content.count("button--small") >= 2
