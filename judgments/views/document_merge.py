@@ -1,7 +1,10 @@
 from botocore.exceptions import BotoCoreError, ClientError
 from caselawclient.errors import MarklogicAPIError, MarklogicCheckoutConflictError
 from caselawclient.models.documents import DocumentURIString
-from caselawclient.models.documents.exceptions import DocumentMergeNotPossibleError
+from caselawclient.models.documents.exceptions import (
+    CannotPublishUnpublishableDocument,
+    DocumentMergeNotPossibleError,
+)
 from django.contrib import messages
 from django.core.exceptions import BadRequest
 from django.http import Http404, HttpResponseRedirect
@@ -17,6 +20,7 @@ from judgments.utils.merge_helpers import (
     build_body_diff,
     build_merge_comparison,
     merge_annotation_message,
+    merge_eligibility_messages,
     merge_review_url,
     merge_target_search_results,
     search_result_judge_names,
@@ -112,9 +116,9 @@ class MergeDocumentReviewView(DocumentView):
         )
         context["body_diff"] = build_body_diff(self.target, self.document)
 
-        validation = self.document.merge.check_can_merge_into(self.target)
-        context["can_merge"] = bool(validation.success)
-        context["merge_failure_messages"] = [] if validation.success else list(validation.messages)
+        failure_messages = merge_eligibility_messages(self.document, self.target)
+        context["can_merge"] = not failure_messages
+        context["merge_failure_messages"] = failure_messages
         return context
 
 
@@ -138,9 +142,15 @@ def merge(request):
     review_url = merge_review_url(source.uri, target.uri)
 
     try:
+        eligibility_messages = merge_eligibility_messages(source, target)
+        if eligibility_messages:
+            for message_text in eligibility_messages:
+                messages.error(request, message_text)
+            return HttpResponseRedirect(review_url)
+
         # merge_into checks out both documents itself. Opening a session here would
         # merge the copy loaded before that checkout.
-        source.merge_into(DocumentURIString(target.uri), message)
+        merged_target = source.merge_into(DocumentURIString(target.uri), message)
     except DocumentMergeNotPossibleError as exc:
         for message_text in exc.messages:
             messages.error(request, message_text)
@@ -151,6 +161,18 @@ def merge(request):
     except MarklogicAPIError as exc:
         messages.error(request, f"There was an error merging the documents: {exc}")
         return HttpResponseRedirect(review_url)
+
+    # merge_into loads the target under its own checkout, so this is its state when
+    # the merge happened, not when the review page was loaded.
+    if merged_target.is_published:
+        try:
+            with merged_target.editing_session():
+                merged_target.publish()
+        except (CannotPublishUnpublishableDocument, MarklogicAPIError, ClientError, BotoCoreError) as exc:
+            messages.warning(
+                request,
+                f"The merge completed but republishing the target document failed: {exc}",
+            )
 
     _invalidate_merge_caches(request, source.uri, target.uri)
     return HttpResponseRedirect(reverse("merge-document-success", kwargs={"document_uri": target.uri}))
