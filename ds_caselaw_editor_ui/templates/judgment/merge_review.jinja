@@ -32,8 +32,7 @@
     {% else %}
       {% call notification(icon=False) %}
         <h2>Review the changes before merging</h2>
-        <p>The incoming document's content will become the new version of the existing record. Review the metadata changes below before continuing.</p>
-        <p>This comparison shows changes to metadata, not the document text.</p>
+        <p>The incoming document's content will become the new version of the existing record. Review the metadata and document text changes below before continuing.</p>
       {% endcall %}
     {% endif %}
     {{ heading(tag="h2", content="Document metadata") }}
@@ -104,8 +103,34 @@
         </table>
       </div>
     {% endif %}
+    {{ heading(tag="h2", content="Document text") }}
+    <div class="merge-body-diff">
+      {% if not body_diff.available %}
+        <p class="merge-body-diff__status">Document text comparison is not available because one or both documents do not have an HTML version.</p>
+      {% elif body_diff.text_changed_without_diff %}
+        {% call notification(variant="warning") %}
+          <p>
+            The document text has changed, but this comparison could not show where. Check the incoming document against the existing record yourself before merging.
+          </p>
+          <p>{{ open_existing_record_link(target) }}</p>
+        {% endcall %}
+      {% elif not body_diff.has_changes %}
+        <p class="merge-body-diff__status">No changes to the document text.</p>
+      {% else %}
+        <p class="merge-body-diff__legend">
+          <del>Removed from existing record</del>
+          <ins>Added in incoming document</ins>
+        </p>
+        <div class="merge-body-diff__content">
+          {% autoescape off %}
+            {{ body_diff.diff_html }}
+          {% endautoescape %}
+        </div>
+      {% endif %}
+    </div>
     {% if can_merge %}
-      <form action="{{ url('merge') }}"
+      <form id="merge-form"
+            action="{{ url('merge') }}"
             method="post"
             aria-label="Confirm merge"
             class="merge-journey__form">
@@ -116,20 +141,18 @@
           field_id="merge-note",
           field_name="note",
           rows=4) }}
-        {% call form_actions(classes="merge-journey__actions") %}
-          {{ button(content="Merge", disabled=not user|can_edit) }}
-          {{ button(href=url('merge-document', document.uri), variant="secondary", content="Back") }}
-          {{ open_existing_record_link(target) }}
-        {% endcall %}
       </form>
-    {% else %}
-      {% call form_actions(classes="merge-journey__actions") %}
-        {{ button(content="Merge", disabled=True, disabled_reason="These documents cannot be merged") }}
-        {{ button(href=url('merge-document', document.uri), variant="secondary", content="Back") }}
-        {{ open_existing_record_link(target) }}
-      {% endcall %}
     {% endif %}
   </div>
+  {% call form_actions(classes="merge-journey__actions") %}
+    {% if can_merge %}
+      {{ button(content="Merge", disabled=not user|can_edit, attrs={"form": "merge-form"}) }}
+    {% else %}
+      {{ button(content="Merge", disabled=True, disabled_reason="These documents cannot be merged") }}
+    {% endif %}
+    {{ button(href=url('merge-document', document.uri), variant="secondary", content="Back") }}
+    {{ open_existing_record_link(target) }}
+  {% endcall %}
 {% endblock content %}
 {% block aside %}
 {% endblock aside %}

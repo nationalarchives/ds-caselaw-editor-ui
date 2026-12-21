@@ -2,7 +2,7 @@ from caselawclient.factories import JudgmentFactory
 from django.test import RequestFactory, TestCase
 from waffle.testutils import override_flag
 
-from judgments.feature_flags import DOCUMENT_MERGE_FLAG, DOCUMENT_METADATA_FLAG
+from judgments.feature_flags import DOCUMENT_METADATA_FLAG
 from judgments.templatetags.navigation_tags import get_navigation_items
 
 
@@ -29,9 +29,9 @@ class TestNavigationTags(TestCase):
             {"id": "history", "selected": False, "label": "History", "url": "/test/2023/123/history"},
             {"id": "downloads", "selected": False, "label": "Downloads", "url": "/test/2023/123/downloads"},
             {"id": "upload", "selected": False, "label": "Upload", "url": "/test/2023/123/upload"},
+            {"id": "merge", "selected": False, "label": "Merge", "url": "/test/2023/123/merge"},
         ]
         assert not any(item["id"] == "metadata" for item in navigation_items)
-        assert not any(item["id"] == "merge" for item in navigation_items)
 
     @override_flag(DOCUMENT_METADATA_FLAG, active=True)
     def test_get_navigation_items_includes_metadata_when_flag_active(self):
@@ -52,8 +52,7 @@ class TestNavigationTags(TestCase):
             "url": "/test/2023/123/metadata",
         } in navigation_items
 
-    @override_flag(DOCUMENT_MERGE_FLAG, active=True)
-    def test_get_navigation_items_includes_merge_when_flag_active(self):
+    def test_get_navigation_items_selects_merge(self):
         judgment = JudgmentFactory.build(is_published=False)
 
         context = {

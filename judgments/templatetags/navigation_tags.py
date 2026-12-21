@@ -2,7 +2,7 @@ from django import template
 from django.urls import reverse
 from waffle import flag_is_active
 
-from judgments.feature_flags import DOCUMENT_MERGE_FLAG, DOCUMENT_METADATA_FLAG
+from judgments.feature_flags import DOCUMENT_METADATA_FLAG
 
 register = template.Library()
 
@@ -111,10 +111,7 @@ def get_metadata_navigation_item(view, document, request=None):
     }
 
 
-def get_merge_navigation_item(view, document, request=None):
-    if not request or not flag_is_active(request, DOCUMENT_MERGE_FLAG):
-        return None
-
+def get_merge_navigation_item(view, document):
     return {
         "id": "merge",
         "selected": view == "merge_document",
@@ -134,7 +131,7 @@ def get_navigation_items_logic(view, document, linked_document_uri=None, request
         get_history_navigation_item(view, document),
         get_download_navigation_item(view, document),
         get_upload_navigation_item(view=view, document=document),
-        get_merge_navigation_item(view, document, request=request),
+        get_merge_navigation_item(view, document),
     ]
 
     filtered_navigation = [item for item in base_navigation if item is not None]

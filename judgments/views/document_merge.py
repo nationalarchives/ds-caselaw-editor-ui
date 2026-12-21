@@ -6,9 +6,7 @@ from django.contrib import messages
 from django.core.exceptions import BadRequest
 from django.http import Http404, HttpResponseRedirect
 from django.urls import reverse
-from waffle import flag_is_active
 
-from judgments.feature_flags import DOCUMENT_MERGE_FLAG
 from judgments.utils.aws import invalidate_caches
 from judgments.utils.document_list import (
     SAVED_VIEW_ALL,
@@ -16,6 +14,7 @@ from judgments.utils.document_list import (
     get_saved_view_preset,
 )
 from judgments.utils.merge_helpers import (
+    build_body_diff,
     build_merge_comparison,
     merge_annotation_message,
     merge_review_url,
@@ -30,11 +29,6 @@ from judgments.utils.view_helpers import (
     get_document_list_filters,
 )
 from judgments.views.paginated_view import PaginatedView
-
-
-def _require_merge_flag(request):
-    if not flag_is_active(request, DOCUMENT_MERGE_FLAG):
-        raise Http404
 
 
 def _invalidate_merge_caches(request, source_uri: str, target_uri: str) -> None:
@@ -52,10 +46,6 @@ def _invalidate_merge_caches(request, source_uri: str, target_uri: str) -> None:
 class MergeDocumentSearchView(DocumentView, PaginatedView):
     template_engine = "jinja"
     template_name = "judgment/merge.jinja"
-
-    def setup(self, request, *args, **kwargs):
-        _require_merge_flag(request)
-        super().setup(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -100,7 +90,6 @@ class MergeDocumentReviewView(DocumentView):
     template_name = "judgment/merge_review.jinja"
 
     def setup(self, request, *args, **kwargs):
-        _require_merge_flag(request)
         super().setup(request, *args, **kwargs)
         target_uri = request.GET.get("target")
         if not target_uri:
@@ -121,6 +110,7 @@ class MergeDocumentReviewView(DocumentView):
             (section for section in comparison_sections if section.title == "Submitter and TDR"),
             None,
         )
+        context["body_diff"] = build_body_diff(self.target, self.document)
 
         validation = self.document.merge.check_can_merge_into(self.target)
         context["can_merge"] = bool(validation.success)
@@ -132,23 +122,14 @@ class MergeDocumentSuccessView(DocumentView):
     template_engine = "jinja"
     template_name = "judgment/merge_success.jinja"
 
-    def setup(self, request, *args, **kwargs):
-        _require_merge_flag(request)
-        super().setup(request, *args, **kwargs)
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["view"] = "merge_document"
         return context
 
 
-def merge(request):
-    _require_merge_flag(request)
-    return _merge_documents(request)
-
-
 @editor_required
-def _merge_documents(request):
+def merge(request):
     source_uri = request.POST.get("source_uri") or ""
     target_uri = request.POST.get("target_uri") or ""
     source = get_document_by_uri_or_404(source_uri)

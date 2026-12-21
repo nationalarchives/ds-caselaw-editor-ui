@@ -19,7 +19,7 @@ repos:
       - id: trailing-whitespace
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.7
     hooks:
       - id: ruff
         args: [--fix, --exit-non-zero-on-fix]
@@ -37,6 +37,7 @@ repos:
         entry: djlint --profile=django --reformat
         types_or: [html]
         language: python
+        exclude: ^judgments/tests/fixtures/merge_body_diff/leading_angle_bracket_email_.*\.html$
 
   - repo: https://github.com/Riverside-Healthcare/djLint
     rev: v1.54.8
@@ -46,6 +47,7 @@ repos:
         entry: djlint --profile=django
         types_or: [html]
         language: python
+        exclude: ^judgments/tests/fixtures/merge_body_diff/leading_angle_bracket_email_.*\.html$
 
   - repo: https://github.com/thibaudcolas/pre-commit-stylelint
     rev: v18.2.0
@@ -65,7 +67,7 @@ repos:
         types_or: [yaml, json, xml, markdown, scss, javascript]
 
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 45.25.3
+    rev: 45.32.2
     hooks:
       - id: renovate-config-validator
         args: [--strict]
