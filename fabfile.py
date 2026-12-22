@@ -156,7 +156,7 @@ def run(c):
                 collectstatic(c)
 
                 try:
-                    local("docker logs marklogic > marklogic.log")
+                    local("docker compose logs --no-log-prefix marklogic > marklogic.log")
                 except UnexpectedExit:
                     print("Unable to collect MarkLogic logs!")
 
