@@ -8,7 +8,7 @@ services:
       postgres:
         condition: service_healthy
       marklogic:
-        condition: service_healthy
+        condition: service_started
     init: true
     volumes:
       - .:/app:z
@@ -68,10 +68,11 @@ services:
     hostname: marklogic
     dns_search: ""
     healthcheck:
+      # MarkLogic answers before it's ready. It writes this file when its first start has finished.
       test:
         [
           "CMD-SHELL",
-          'curl http://localhost:8002/manage/v2?view=healthcheck -u "admin:admin" || exit 1',
+          "test -f /var/opt/MarkLogic/DOCKER_INIT && curl -f http://localhost:7997/LATEST/healthcheck",
         ]
       interval: 10s
       timeout: 5s
@@ -88,6 +89,14 @@ services:
     ports:
       - "127.0.0.1:8000-8012:8000-8012"
       - "[::1]:8000-8012:8000-8012"
+
+  marklogic-setup:
+    build: https://github.com/nationalarchives/ds-caselaw-marklogic.git#FCLC-2855/local-setup-container
+    profiles: [marklogic-setup]
+    network_mode: "service:marklogic"
+    depends_on:
+      marklogic:
+        condition: service_healthy
 
   e2e_tests:
     container_name: e2e_tests_container
