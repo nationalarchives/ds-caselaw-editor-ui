@@ -26,7 +26,7 @@ repos:
       - id: ruff-format
 
   - repo: https://github.com/Riverside-Healthcare/djLint
-    rev: v1.54.8
+    rev: v1.54.9
     hooks:
       - id: djlint-reformat-jinja
         exclude: ^ds_caselaw_editor_ui/templates/mfa/
@@ -40,7 +40,7 @@ repos:
         exclude: ^judgments/tests/fixtures/merge_body_diff/leading_angle_bracket_email_.*\.html$
 
   - repo: https://github.com/Riverside-Healthcare/djLint
-    rev: v1.54.8
+    rev: v1.54.9
     hooks:
       - id: djlint-django
         name: djLint Checks for Django
