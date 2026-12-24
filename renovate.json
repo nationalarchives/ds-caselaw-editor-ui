@@ -6,5 +6,23 @@
       "/requirements/.*\\.txt/",
       "/e2e_tests/requirements\\.txt/"
     ]
-  }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^docker-compose\\.yml$/"],
+      "matchStrings": [
+        "ds-caselaw-marklogic\\.git#(?<currentDigest>[a-f0-9]{40}) # (?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "nationalarchives/ds-caselaw-marklogic"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "CI doesn't run the local MarkLogic setup, so someone should try a new release first",
+      "matchDepNames": ["nationalarchives/ds-caselaw-marklogic"],
+      "automerge": false
+    }
+  ]
 }

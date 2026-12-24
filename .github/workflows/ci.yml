@@ -107,7 +107,7 @@ jobs:
         run: docker network create caselaw
 
       - name: Build and run production smoke test
-        run: docker compose -f docker-compose.yml -f docker-compose.prod-test.yml up -d --build --wait --wait-timeout 600
+        run: docker compose -f docker-compose.yml -f docker-compose.prod-test.yml up -d --build --wait --wait-timeout 600 django
 
       - name: Show logs on failure
         if: failure()
