@@ -4,7 +4,7 @@ import subprocess
 from contextlib import contextmanager, suppress
 
 from invoke import run as local
-from invoke.exceptions import UnexpectedExit
+from invoke.exceptions import Exit, UnexpectedExit
 from invoke.tasks import task
 
 # Process .env file
@@ -127,6 +127,19 @@ def start(c, container_name=None):
 
 
 @task
+def setup_marklogic(c):
+    """
+    Set up the local MarkLogic with test documents (quick if it's already done)
+    """
+    # MarkLogic sometimes stops the first time it starts
+    for _ in range(2):
+        if subprocess.run(["docker", "compose", "run", "--rm", "-T", "--build", "marklogic-setup"]).returncode == 0:
+            return
+    msg = "MarkLogic couldn't be set up. To empty it and start again, run: docker compose down marklogic --volumes"
+    raise Exit(msg)
+
+
+@task
 def npm_install(c):
     """
     Install NPM packages
@@ -148,6 +161,8 @@ def run(c):
     with run_lifecycle(c):
         try:
             start(c, "django")
+            if os.getenv("MARKLOGIC_HOST") == "marklogic":
+                setup_marklogic(c)
             npm_install(c)
 
             with background_exec(["npm", "run", "watch"], "assets"):

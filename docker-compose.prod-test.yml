@@ -1,5 +1,5 @@
 # Production image verification.
-# Usage: docker compose -f docker-compose.yml -f docker-compose.prod-test.yml up --build --wait
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod-test.yml up --build --wait django
 services:
   django:
     build:
@@ -7,7 +7,7 @@ services:
       dockerfile: ./Dockerfile
       args:
         BUILD_ENVIRONMENT: production
-    depends_on:
+    depends_on: !override
       postgres:
         condition: service_healthy
     volumes: !reset []

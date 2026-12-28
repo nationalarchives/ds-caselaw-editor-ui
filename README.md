@@ -28,7 +28,7 @@ building of the project's containers:
 
 - **`django`** — The application container, built from a local dev Dockerfile by default
 - **`postgres`** — PostgreSQL database
-- **`marklogic`** — Local MarkLogic instance (included in compose by default)
+- **`marklogic`** — Local MarkLogic instance (included in compose by default). `marklogic-setup` puts test documents in it
 - **`e2e_tests`** — Playwright end-to-end tests (opt-in via `--profile e2e_tests`)
 
 ### Compose files
@@ -51,7 +51,7 @@ You won't use this during normal development, but it lets you catch production-o
 To verify the production image locally:
 
 ```console
-docker compose -f docker-compose.yml -f docker-compose.prod-test.yml up --build --wait
+docker compose -f docker-compose.yml -f docker-compose.prod-test.yml up --build --wait django
 ```
 
 ## Getting started
@@ -68,11 +68,22 @@ $ cp .env.example .env
 
 ### 2. MarkLogic
 
-This app connects to the MarkLogic database defined in [ds-find-caselaw-docs/marklogic](https://github.com/nationalarchives/ds-find-caselaw-docs/tree/main/marklogic).
+This app gets its documents from a MarkLogic database, which is configured in [ds-caselaw-marklogic](https://github.com/nationalarchives/ds-caselaw-marklogic).
 
-A basic local MarkLogic instance is included in `docker-compose.yml` and starts automatically with `fab run` / `docker compose up`. This is enough to get the application running without needing a separate repo or VPN access, but the local MarkLogic setup may need further development — see the [ds-find-caselaw-docs/marklogic](https://github.com/nationalarchives/ds-find-caselaw-docs/tree/main/marklogic) repo for full configuration details.
+By default (`VCR_ENABLED=true` in your `.env`) it replays recorded MarkLogic responses instead, which only cover the pages used by the end-to-end tests. To see anything else, use either a local or the staging database.
 
-Alternatively, TNA/dxw developers can connect to the shared [staging MarkLogic database](https://national-archives.atlassian.net/wiki/spaces/DFCL/pages/1152974873/MarkLogic+database+location) via VPN by setting `MARKLOGIC_HOST`, `MARKLOGIC_USER`, and `MARKLOGIC_PASSWORD` in your `.env` file.
+For a local database with a few test documents in it, set these in your `.env`:
+
+```console
+VCR_ENABLED=false
+MARKLOGIC_HOST=marklogic
+MARKLOGIC_USER=caselaw-editor-ui
+MARKLOGIC_PASSWORD=caselaw-editor-ui
+```
+
+`fab run` then sets it up for you, which takes a minute or two the first time. You don't need a copy of ds-caselaw-marklogic. You can also run this step on its own with `fab setup-marklogic`. To start again from an empty database, run `docker compose down marklogic --volumes` first.
+
+Alternatively, TNA/dxw developers can connect to the shared [staging MarkLogic database](https://national-archives.atlassian.net/wiki/spaces/DFCL/pages/1152974873/MarkLogic+database+location) via VPN by setting `VCR_ENABLED=false`, `MARKLOGIC_HOST`, `MARKLOGIC_USER`, and `MARKLOGIC_PASSWORD` in your `.env` file.
 
 ### 3. Create Docker network
 
