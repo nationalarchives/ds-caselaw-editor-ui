@@ -39,6 +39,14 @@ def merge_annotation_message(note: str, source_uri: str) -> str:
     return merged_from
 
 
+def merge_eligibility_messages(source, target) -> list[str]:
+    validation = source.merge.check_can_merge_into(target)
+    failure_messages = [] if validation.success else list(validation.messages)
+    if target.is_published:
+        failure_messages.extend(source.validation_failure_messages)
+    return failure_messages
+
+
 INGEST_PROPERTIES = (
     ("Submitter organisation", "source-organisation", None),
     ("Submitter name", "source-name", "source_name"),
